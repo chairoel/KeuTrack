@@ -31,6 +31,13 @@ data class FamilyUIState(
     val canSelectNextMonth: Boolean = false,
     val canSelectPreviousMonth: Boolean = true,
     val expenseCategories: List<FamilyBudgetCategoryOption> = emptyList(),
+    val familyWallets: List<FamilyWalletRowUi> = emptyList(),
+)
+
+data class FamilyWalletRowUi(
+    val id: String,
+    val name: String,
+    val balanceLabel: String,
 )
 
 data class FamilyBudgetCategoryOption(

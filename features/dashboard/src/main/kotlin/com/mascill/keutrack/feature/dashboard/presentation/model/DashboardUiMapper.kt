@@ -8,6 +8,7 @@ import com.mascill.keutrack.core.domain.model.FamilyGroup
 import com.mascill.keutrack.core.domain.model.Transaction
 import com.mascill.keutrack.core.domain.model.TransactionType
 import com.mascill.keutrack.core.domain.model.User
+import com.mascill.keutrack.core.domain.model.Wallet
 import com.mascill.keutrack.core.domain.model.WalletType
 import com.mascill.keutrack.core.domain.usecase.MonthlySummaryResult
 import com.mascill.keutrack.core.domain.usecase.WalletSummary
@@ -128,6 +129,15 @@ internal object DashboardUiMapper {
                     },
                 categoryIcon = iconKeyToCategoryIcon(category?.icon),
                 syncStatus = tx.syncStatus,
+            )
+        }
+
+    fun toFamilyWalletRows(wallets: List<Wallet>): List<DashboardFamilyWalletRowUi> =
+        wallets.map { wallet ->
+            DashboardFamilyWalletRowUi(
+                id = wallet.id,
+                name = wallet.name,
+                balanceLabel = CurrencyFormat.formatIdr(wallet.balance),
             )
         }
 

@@ -29,10 +29,11 @@ import com.mascill.keutrack.core.designsystem.component.snackbar.KeuTrackInlineS
 import com.mascill.keutrack.core.designsystem.format.CurrencyFormat
 import com.mascill.keutrack.core.designsystem.theme.KeuTrackTheme
 import com.mascill.keutrack.feature.dashboard.presentation.components.DashboardTopBar
-import com.mascill.keutrack.feature.dashboard.presentation.components.RecentTransactionsSection
 import com.mascill.keutrack.feature.dashboard.presentation.components.WalletSummaryCard
 import com.mascill.keutrack.feature.dashboard.presentation.components.WalletSummaryCardKind
+import com.mascill.keutrack.feature.dashboard.presentation.components.WalletSummaryFamilyExpandAction
 import com.mascill.keutrack.feature.dashboard.presentation.components.WalletSummaryFamilySharedFooter
+import com.mascill.keutrack.feature.dashboard.presentation.components.WalletSummaryFamilyWalletList
 import com.mascill.keutrack.feature.dashboard.presentation.components.WalletSummaryPersonalMonthChangeFooter
 import com.mascill.keutrack.feature.dashboard.presentation.model.DashboardUIState
 import com.mascill.keutrack.feature.dashboard.presentation.model.DefaultDashboardMockContent
@@ -61,6 +62,7 @@ fun DashboardRouting(
     onViewAllTransactions: () -> Unit = {},
     onViewAllPersonalHistory: () -> Unit = {},
     onViewAllFamilyHistory: () -> Unit = {},
+    onWalletClick: (String) -> Unit = {},
     viewModel: DashboardViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -77,6 +79,8 @@ fun DashboardRouting(
         onViewAllFamilyHistory = onViewAllFamilyHistory,
         onTogglePersonalBalanceVisibility = viewModel::onTogglePersonalBalanceVisibility,
         onToggleFamilyBalanceVisibility = viewModel::onToggleFamilyBalanceVisibility,
+        onToggleFamilyWalletsExpanded = viewModel::onToggleFamilyWalletsExpanded,
+        onWalletClick = onWalletClick,
         onFabClick = onAddTransaction,
         onDismissError = viewModel::dismissError,
     )
@@ -94,6 +98,8 @@ fun DashboardScreen(
     onViewAllFamilyHistory: () -> Unit = {},
     onTogglePersonalBalanceVisibility: () -> Unit = {},
     onToggleFamilyBalanceVisibility: () -> Unit = {},
+    onToggleFamilyWalletsExpanded: () -> Unit = {},
+    onWalletClick: (String) -> Unit = {},
     onFabClick: () -> Unit,
     onDismissError: () -> Unit = {},
 ) {
@@ -204,19 +210,27 @@ fun DashboardScreen(
                                 isLoading = uiState.isFamilyWalletSyncing,
                                 onToggleBalanceVisibility = onToggleFamilyBalanceVisibility,
                                 onHistoryClick = onViewAllFamilyHistory,
+                                trailingBalanceAction = {
+                                    if (uiState.familyWallets.isNotEmpty()) {
+                                        WalletSummaryFamilyExpandAction(
+                                            expanded = uiState.isFamilyWalletsExpanded,
+                                            onClick = onToggleFamilyWalletsExpanded,
+                                        )
+                                    }
+                                },
                             ) {
                                 WalletSummaryFamilySharedFooter(
                                     sharedSummary = uiState.familySharedSummary,
                                     memberInitials = uiState.familyMemberInitials,
                                 )
+                                if (uiState.isFamilyWalletsExpanded) {
+                                    WalletSummaryFamilyWalletList(
+                                        wallets = uiState.familyWallets,
+                                        isBalanceVisible = uiState.isFamilyBalanceVisible,
+                                        onWalletClick = onWalletClick,
+                                    )
+                                }
                             }
-                        }
-
-                        item {
-                            RecentTransactionsSection(
-                                transactions = uiState.recentTransactions,
-                                onViewAllClick = onViewAllTransactions,
-                            )
                         }
                     }
                 }

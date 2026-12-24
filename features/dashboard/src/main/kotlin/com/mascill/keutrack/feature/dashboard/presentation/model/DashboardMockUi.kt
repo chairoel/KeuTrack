@@ -135,5 +135,18 @@ fun DashboardMockContent.toPreviewUiState(): DashboardUIState =
         familyMemberInitials = listOf("A", "B", "C", "D"),
         familySharedSummary = familySharedSummary,
         monthChangeLabel = personalMonthChangeLabel,
-        recentTransactions = transactions,
+        familyWallets =
+            listOf(
+                DashboardFamilyWalletRowUi(
+                    id = "w-rumah",
+                    name = "Rumah",
+                    balanceLabel = "Rp 2.100.000",
+                ),
+                DashboardFamilyWalletRowUi(
+                    id = "w-anak",
+                    name = "Anak",
+                    balanceLabel = "Rp 1.080.000",
+                ),
+            ),
+        isFamilyWalletsExpanded = true,
     )
