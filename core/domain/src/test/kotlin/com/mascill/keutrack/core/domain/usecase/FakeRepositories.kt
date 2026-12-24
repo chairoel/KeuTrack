@@ -111,6 +111,7 @@ internal class FakeSyncRepository : SyncRepository {
     }
 
     override suspend fun syncPendingBudgets() = Unit
+    override suspend fun syncPendingCategories() = Unit
     override suspend fun syncAll() = Unit
 
     override suspend fun syncFamilyData(familyId: String) {

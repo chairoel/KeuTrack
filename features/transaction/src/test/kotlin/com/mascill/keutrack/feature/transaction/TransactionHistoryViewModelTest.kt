@@ -15,7 +15,7 @@ import com.mascill.keutrack.core.domain.model.WalletType
 import com.mascill.keutrack.core.domain.repository.FamilyRepository
 import com.mascill.keutrack.core.domain.repository.UserRepository
 import com.mascill.keutrack.core.domain.usecase.DeleteTransactionUseCase
-import com.mascill.keutrack.core.domain.usecase.GetCategoriesUseCase
+import com.mascill.keutrack.core.domain.usecase.ObserveCategoryLookupUseCase
 import com.mascill.keutrack.core.domain.usecase.GetPeriodTotalsUseCase
 import com.mascill.keutrack.core.domain.usecase.GetTransactionsUseCase
 import com.mascill.keutrack.core.domain.usecase.GetWalletSummaryUseCase
@@ -53,7 +53,7 @@ class TransactionHistoryViewModelTest {
     private val familyRepository = mockk<FamilyRepository>()
     private val getTransactions = mockk<GetTransactionsUseCase>()
     private val getPeriodTotals = mockk<GetPeriodTotalsUseCase>()
-    private val getCategories = mockk<GetCategoriesUseCase>()
+    private val observeCategoryLookup = mockk<ObserveCategoryLookupUseCase>()
     private val getWalletSummary = mockk<GetWalletSummaryUseCase>()
     private val retryPendingSync = mockk<RetryPendingSyncUseCase>(relaxed = true)
     private val deleteTransaction = mockk<DeleteTransactionUseCase>()
@@ -878,7 +878,7 @@ class TransactionHistoryViewModelTest {
             every { getTransactions(any()) } returns flowOf(transactions)
             every { getPeriodTotals(any()) } returns flowOf(periodTotals)
         }
-        every { getCategories() } returns flowOf(emptyList())
+        every { observeCategoryLookup() } returns flowOf(emptyList())
         every { getWalletSummary() } returns flowOf(
             WalletSummary(
                 personalWallet = personalWalletId?.let { personalWallet(it) },
@@ -907,7 +907,7 @@ class TransactionHistoryViewModelTest {
         familyRepository = familyRepository,
         getTransactions = getTransactions,
         getPeriodTotals = getPeriodTotals,
-        getCategories = getCategories,
+        observeCategoryLookup = observeCategoryLookup,
         getWalletSummary = getWalletSummary,
         retryPendingSync = retryPendingSync,
         deleteTransaction = deleteTransaction,

@@ -31,7 +31,9 @@ class WalletRepositoryImplTest {
     private val authDS = mockk<AuthNetworkDataSource>(relaxed = true)
     private val syncScheduler = mockk<SyncScheduler>(relaxed = true)
     private val syncRepository = mockk<SyncRepository>(relaxed = true)
-    private val repo = WalletRepositoryImpl(local, mapper, authDS, syncScheduler, syncRepository)
+    private val categorySeeder = mockk<CategorySeeder>(relaxed = true)
+    private val repo =
+        WalletRepositoryImpl(local, mapper, authDS, syncScheduler, syncRepository, categorySeeder)
 
     @Test
     fun `createWallet writes DAO as pending and enqueues sync`() = runTest {
@@ -43,6 +45,7 @@ class WalletRepositoryImplTest {
         coVerify {
             local.upsert(match { it.id == "w-1" && it.syncStatus == SyncStatus.PENDING.name })
         }
+        coVerify { categorySeeder.seed("w-1") }
         verify { syncScheduler.enqueueSync() }
     }
 

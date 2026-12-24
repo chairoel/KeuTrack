@@ -77,6 +77,20 @@ class TransactionRepositoryImplTest {
     }
 
     @Test
+    fun `addTransaction matches the family budget by default key of a scoped category`() = runTest {
+        coEvery { summaryLocal.getByPeriod(any(), any()) } returns null
+        coEvery { categoryLocal.getById(any()) } returns null
+        stubBudgetLookups()
+        stubCycleStartDay(1)
+
+        repo.addTransaction(
+            domainTransaction(familyId = "fam-1", categoryId = "wallet-1_cat_makanan"),
+        )
+
+        coVerify { budgetLocal.getByMonthCategoryAndFamily(any(), "cat_makanan", "fam-1") }
+    }
+
+    @Test
     fun `addTransaction family expense increments family budget not personal`() = runTest {
         val familyBudget = budgetEntity(id = "b-fam", familyId = "fam-1")
         val personalBudget = budgetEntity(id = "b-personal", familyId = null)
