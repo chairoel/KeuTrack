@@ -59,6 +59,18 @@ class DeleteFamilyBudgetUseCaseTest {
         coVerify(exactly = 0) { budgetRepo.deleteBudget(any()) }
     }
 
+    @Test
+    fun `refuses to delete a wallet scoped budget`() = runTest {
+        coEvery { budgetRepo.getBudgetById(BUDGET_ID) } returns
+            familyBudget().copy(walletId = "w-anak", categoryId = "w-anak_cat_makanan")
+
+        val result = useCase(BUDGET_ID)
+
+        assertThat(result.isFailure).isTrue()
+        assertThat(result.exceptionOrNull()?.message).contains("milik wallet")
+        coVerify(exactly = 0) { budgetRepo.deleteBudget(any()) }
+    }
+
     private fun owner(
         familyRole: String? = FamilyRole.OWNER.value,
     ) = User(

@@ -6,8 +6,10 @@ import com.mascill.keutrack.core.data.datasource.local.BudgetLocalDataSource
 import com.mascill.keutrack.core.data.datasource.local.CategoryLocalDataSource
 import com.mascill.keutrack.core.data.datasource.local.CategorySummaryLocalDataSource
 import com.mascill.keutrack.core.data.datasource.local.TransactionLocalDataSource
+import com.mascill.keutrack.core.data.datasource.local.WalletLocalDataSource
 import com.mascill.keutrack.core.data.db.entity.BudgetEntity
 import com.mascill.keutrack.core.data.db.entity.TransactionEntity
+import com.mascill.keutrack.core.data.db.entity.WalletEntity
 import com.mascill.keutrack.core.data.db.model.AmountByTypeRow
 import com.mascill.keutrack.core.data.mapper.CategorySummaryMapper
 import com.mascill.keutrack.core.data.mapper.TransactionMapper
@@ -39,6 +41,7 @@ class TransactionRepositoryImplTest {
     private val budgetLocal = mockk<BudgetLocalDataSource>(relaxed = true)
     private val summaryLocal = mockk<CategorySummaryLocalDataSource>(relaxed = true)
     private val categoryLocal = mockk<CategoryLocalDataSource>(relaxed = true)
+    private val walletLocal = mockk<WalletLocalDataSource>(relaxed = true)
     private val mapper = TransactionMapper()
     private val summaryMapper = CategorySummaryMapper()
     private val syncScheduler = mockk<SyncScheduler>(relaxed = true)
@@ -48,6 +51,7 @@ class TransactionRepositoryImplTest {
         budgetLocal = budgetLocal,
         summaryLocal = summaryLocal,
         categoryLocal = categoryLocal,
+        walletLocal = walletLocal,
         mapper = mapper,
         summaryMapper = summaryMapper,
         syncScheduler = syncScheduler,
@@ -60,6 +64,7 @@ class TransactionRepositoryImplTest {
         coEvery { budgetLocal.getByMonthCategoryPersonal(any(), any()) } returns null
         coEvery { summaryLocal.getByPeriod(any(), any()) } returns null
         coEvery { categoryLocal.getById(any()) } returns null
+        coEvery { walletLocal.getById(any()) } returns null
         coEvery { local.applyNewTransactionAtomically(any(), any(), any(), any()) } just runs
         stubCycleStartDay(1)
 
@@ -69,7 +74,7 @@ class TransactionRepositoryImplTest {
             local.applyNewTransactionAtomically(
                 transaction = match { it.id == "tx-1" && it.syncStatus == SyncStatus.PENDING.name },
                 walletDelta = -15_000L,
-                budgetIdToIncrement = null,
+                budgetIdsToIncrement = emptyList(),
                 summaryUpsert = any(),
             )
         }
@@ -88,6 +93,45 @@ class TransactionRepositoryImplTest {
         )
 
         coVerify { budgetLocal.getByMonthCategoryAndFamily(any(), "cat_makanan", "fam-1") }
+        coVerify {
+            budgetLocal.getByMonthWalletAndCategory(any(), "wallet-1", "wallet-1_cat_makanan")
+        }
+    }
+
+    @Test
+    fun `addTransaction family default expense increments family and wallet budgets`() = runTest {
+        val familyBudget = budgetEntity(id = "b-fam", familyId = "fam-1", categoryId = "cat_makanan")
+        val walletBudget =
+            budgetEntity(
+                id = "b-wallet",
+                familyId = "fam-1",
+                categoryId = "wallet-1_cat_makanan",
+            ).copy(walletId = "wallet-1")
+        coEvery {
+            budgetLocal.getByMonthCategoryAndFamily(any(), "cat_makanan", "fam-1")
+        } returns familyBudget
+        coEvery {
+            budgetLocal.getByMonthWalletAndCategory(any(), "wallet-1", "wallet-1_cat_makanan")
+        } returns walletBudget
+        coEvery { summaryLocal.getByPeriod(any(), any()) } returns null
+        coEvery { categoryLocal.getById("wallet-1_cat_makanan") } returns null
+        coEvery { walletLocal.getById(any()) } returns null
+        coEvery { local.applyNewTransactionAtomically(any(), any(), any(), any()) } just runs
+        stubCycleStartDay(1)
+
+        repo.addTransaction(
+            domainTransaction(familyId = "fam-1", categoryId = "wallet-1_cat_makanan"),
+        )
+
+        coVerify {
+            local.applyNewTransactionAtomically(
+                transaction = any(),
+                walletDelta = -15_000L,
+                budgetIdsToIncrement = listOf("b-fam", "b-wallet"),
+                summaryUpsert = any(),
+            )
+        }
+        coVerify(exactly = 0) { budgetLocal.getByMonthCategoryPersonal(any(), any()) }
     }
 
     @Test
@@ -102,6 +146,8 @@ class TransactionRepositoryImplTest {
         } returns personalBudget
         coEvery { summaryLocal.getByPeriod(any(), any()) } returns null
         coEvery { categoryLocal.getById(any()) } returns null
+        coEvery { walletLocal.getById(any()) } returns null
+        coEvery { budgetLocal.getByMonthWalletAndCategory(any(), any(), any()) } returns null
         coEvery { local.applyNewTransactionAtomically(any(), any(), any(), any()) } just runs
         stubCycleStartDay(1)
 
@@ -111,7 +157,7 @@ class TransactionRepositoryImplTest {
             local.applyNewTransactionAtomically(
                 transaction = match { it.familyId == "fam-1" },
                 walletDelta = -15_000L,
-                budgetIdToIncrement = "b-fam",
+                budgetIdsToIncrement = listOf("b-fam"),
                 summaryUpsert = any(),
             )
         }
@@ -133,6 +179,7 @@ class TransactionRepositoryImplTest {
         } returns personalBudget
         coEvery { summaryLocal.getByPeriod(any(), any()) } returns null
         coEvery { categoryLocal.getById(any()) } returns null
+        coEvery { walletLocal.getById(any()) } returns null
         coEvery { local.applyNewTransactionAtomically(any(), any(), any(), any()) } just runs
         stubCycleStartDay(1)
 
@@ -142,12 +189,81 @@ class TransactionRepositoryImplTest {
             local.applyNewTransactionAtomically(
                 transaction = match { it.familyId == null },
                 walletDelta = -15_000L,
-                budgetIdToIncrement = "b-personal",
+                budgetIdsToIncrement = listOf("b-personal"),
                 summaryUpsert = any(),
             )
         }
         coVerify(exactly = 1) { budgetLocal.getByMonthCategoryPersonal(any(), "cat-food") }
         coVerify(exactly = 0) { budgetLocal.getByMonthCategoryAndFamily(any(), any(), any()) }
+    }
+
+    @Test
+    fun `addTransaction custom family expense increments only the wallet budget`() = runTest {
+        val walletBudget =
+            budgetEntity(
+                id = "b-wallet",
+                familyId = "fam-1",
+                categoryId = "custom-1",
+            ).copy(walletId = "wallet-1")
+        coEvery {
+            budgetLocal.getByMonthCategoryAndFamily(any(), "custom-1", "fam-1")
+        } returns null
+        coEvery {
+            budgetLocal.getByMonthWalletAndCategory(any(), "wallet-1", "custom-1")
+        } returns walletBudget
+        coEvery { summaryLocal.getByPeriod(any(), any()) } returns null
+        coEvery { categoryLocal.getById("custom-1") } returns null
+        coEvery { walletLocal.getById(any()) } returns null
+        coEvery { local.applyNewTransactionAtomically(any(), any(), any(), any()) } just runs
+        stubCycleStartDay(1)
+
+        repo.addTransaction(domainTransaction(familyId = "fam-1", categoryId = "custom-1"))
+
+        coVerify {
+            local.applyNewTransactionAtomically(
+                transaction = any(),
+                walletDelta = -15_000L,
+                budgetIdsToIncrement = listOf("b-wallet"),
+                summaryUpsert = any(),
+            )
+        }
+    }
+
+    @Test
+    fun `addTransaction archived family wallet increments no budgets`() = runTest {
+        val familyBudget = budgetEntity(id = "b-fam", familyId = "fam-1", categoryId = "cat_makanan")
+        val walletBudget =
+            budgetEntity(
+                id = "b-wallet",
+                familyId = "fam-1",
+                categoryId = "wallet-1_cat_makanan",
+            ).copy(walletId = "wallet-1")
+        coEvery {
+            budgetLocal.getByMonthCategoryAndFamily(any(), any(), any())
+        } returns familyBudget
+        coEvery {
+            budgetLocal.getByMonthWalletAndCategory(any(), any(), any())
+        } returns walletBudget
+        coEvery { summaryLocal.getByPeriod(any(), any()) } returns null
+        coEvery { categoryLocal.getById(any()) } returns null
+        coEvery { walletLocal.getById("wallet-1") } returns archivedFamilyWallet()
+        coEvery { local.applyNewTransactionAtomically(any(), any(), any(), any()) } just runs
+        stubCycleStartDay(1)
+
+        repo.addTransaction(
+            domainTransaction(familyId = "fam-1", categoryId = "wallet-1_cat_makanan"),
+        )
+
+        coVerify {
+            local.applyNewTransactionAtomically(
+                transaction = any(),
+                walletDelta = -15_000L,
+                budgetIdsToIncrement = emptyList(),
+                summaryUpsert = any(),
+            )
+        }
+        coVerify(exactly = 0) { budgetLocal.getByMonthCategoryAndFamily(any(), any(), any()) }
+        coVerify(exactly = 0) { budgetLocal.getByMonthWalletAndCategory(any(), any(), any()) }
     }
 
     @Test
@@ -445,9 +561,9 @@ class TransactionRepositoryImplTest {
                 oldWalletId = "wallet-1",
                 oldWalletDelta = 100_000L,
                 newWalletDelta = -150_000L,
-                oldBudgetId = "b-personal",
+                oldBudgetIds = listOf("b-personal"),
                 oldBudgetDelta = -100_000L,
-                newBudgetId = "b-personal",
+                newBudgetIds = listOf("b-personal"),
                 newBudgetDelta = 150_000L,
                 summaryUpserts = match { it.size == 1 && it.first().totalExpense == 150_000L },
             )
@@ -472,9 +588,9 @@ class TransactionRepositoryImplTest {
                 oldWalletId = "wallet-1",
                 oldWalletDelta = 15_000L,
                 newWalletDelta = 15_000L,
-                oldBudgetId = "b-personal",
+                oldBudgetIds = listOf("b-personal"),
                 oldBudgetDelta = -15_000L,
-                newBudgetId = null,
+                newBudgetIds = emptyList(),
                 newBudgetDelta = 0L,
                 summaryUpserts = any(),
             )
@@ -504,9 +620,9 @@ class TransactionRepositoryImplTest {
                 oldWalletId = "wallet-1",
                 oldWalletDelta = 15_000L,
                 newWalletDelta = -15_000L,
-                oldBudgetId = "b-personal",
+                oldBudgetIds = listOf("b-personal"),
                 oldBudgetDelta = -15_000L,
-                newBudgetId = "b-fam",
+                newBudgetIds = listOf("b-fam"),
                 newBudgetDelta = 15_000L,
                 summaryUpserts = any(),
             )
@@ -537,9 +653,9 @@ class TransactionRepositoryImplTest {
                 oldWalletId = "wallet-1",
                 oldWalletDelta = 15_000L,
                 newWalletDelta = -15_000L,
-                oldBudgetId = null,
+                oldBudgetIds = emptyList(),
                 oldBudgetDelta = 0L,
-                newBudgetId = null,
+                newBudgetIds = emptyList(),
                 newBudgetDelta = 0L,
                 summaryUpserts = match { upserts ->
                     upserts.map { it.period }.containsAll(listOf("2026-08", "2026-07")) &&
@@ -568,9 +684,9 @@ class TransactionRepositoryImplTest {
                 oldWalletId = "wallet-1",
                 oldWalletDelta = 15_000L,
                 newWalletDelta = -15_000L,
-                oldBudgetId = "b-food",
+                oldBudgetIds = listOf("b-food"),
                 oldBudgetDelta = -15_000L,
-                newBudgetId = "b-transport",
+                newBudgetIds = listOf("b-transport"),
                 newBudgetDelta = 15_000L,
                 summaryUpserts = any(),
             )
@@ -592,9 +708,9 @@ class TransactionRepositoryImplTest {
                 oldWalletId = "wallet-1",
                 oldWalletDelta = 15_000L,
                 newWalletDelta = -15_000L,
-                oldBudgetId = null,
+                oldBudgetIds = emptyList(),
                 oldBudgetDelta = 0L,
-                newBudgetId = null,
+                newBudgetIds = emptyList(),
                 newBudgetDelta = 0L,
                 summaryUpserts = match { it.size == 1 },
             )
@@ -615,9 +731,9 @@ class TransactionRepositoryImplTest {
                 oldWalletId = any(),
                 oldWalletDelta = any(),
                 newWalletDelta = any(),
-                oldBudgetId = any(),
+                oldBudgetIds = any(),
                 oldBudgetDelta = any(),
-                newBudgetId = any(),
+                newBudgetIds = any(),
                 newBudgetDelta = any(),
                 summaryUpserts = any(),
             )
@@ -641,7 +757,7 @@ class TransactionRepositoryImplTest {
                 id = "tx-1",
                 walletId = "wallet-1",
                 walletDelta = 15_000L,
-                budgetId = "b-personal",
+                budgetIds = listOf("b-personal"),
                 budgetDelta = -15_000L,
                 summaryUpsert = match { it.totalExpense == 0L },
                 pendingDelete = match {
@@ -662,6 +778,44 @@ class TransactionRepositoryImplTest {
     }
 
     @Test
+    fun `deleteTransaction family default expense reverses family and wallet budgets`() = runTest {
+        stubCycleStartDay(1)
+        stubLookupsForWrite()
+        val familyBudget = budgetEntity(id = "b-fam", familyId = "fam-1", categoryId = "cat_makanan")
+        val walletBudget =
+            budgetEntity(
+                id = "b-wallet",
+                familyId = "fam-1",
+                categoryId = "wallet-1_cat_makanan",
+            ).copy(walletId = "wallet-1")
+        coEvery {
+            budgetLocal.getByMonthCategoryAndFamily(any(), "cat_makanan", "fam-1")
+        } returns familyBudget
+        coEvery {
+            budgetLocal.getByMonthWalletAndCategory(any(), "wallet-1", "wallet-1_cat_makanan")
+        } returns walletBudget
+        stubExistingTransaction(
+            domainTransaction(familyId = "fam-1", categoryId = "wallet-1_cat_makanan")
+                .copy(syncStatus = SyncStatus.SYNCED),
+        )
+        stubSummary(period = "2026-08", totalExpense = 15_000L, categoryId = "wallet-1_cat_makanan")
+
+        repo.deleteTransaction("tx-1")
+
+        coVerify {
+            local.applyDeletedTransactionAtomically(
+                id = "tx-1",
+                walletId = "wallet-1",
+                walletDelta = 15_000L,
+                budgetIds = listOf("b-fam", "b-wallet"),
+                budgetDelta = -15_000L,
+                summaryUpsert = any(),
+                pendingDelete = any(),
+            )
+        }
+    }
+
+    @Test
     fun `deleteTransaction missing id does not write or enqueue sync`() = runTest {
         coEvery { local.getById("tx-missing") } returns null
 
@@ -672,7 +826,7 @@ class TransactionRepositoryImplTest {
                 id = any(),
                 walletId = any(),
                 walletDelta = any(),
-                budgetId = any(),
+                budgetIds = any(),
                 budgetDelta = any(),
                 summaryUpsert = any(),
                 pendingDelete = any(),
@@ -696,7 +850,7 @@ class TransactionRepositoryImplTest {
                 id = any(),
                 walletId = any(),
                 walletDelta = any(),
-                budgetId = any(),
+                budgetIds = any(),
                 budgetDelta = any(),
                 summaryUpsert = any(),
                 pendingDelete = any(),
@@ -718,17 +872,19 @@ class TransactionRepositoryImplTest {
     private fun stubLookupsForWrite() {
         coEvery { budgetLocal.getByMonthCategoryPersonal(any(), any()) } returns null
         coEvery { budgetLocal.getByMonthCategoryAndFamily(any(), any(), any()) } returns null
+        coEvery { budgetLocal.getByMonthWalletAndCategory(any(), any(), any()) } returns null
         coEvery { summaryLocal.getByPeriod(any(), any()) } returns null
         coEvery { categoryLocal.getById(any()) } returns null
+        coEvery { walletLocal.getById(any()) } returns null
         coEvery {
             local.applyUpdatedTransactionAtomically(
                 updated = any(),
                 oldWalletId = any(),
                 oldWalletDelta = any(),
                 newWalletDelta = any(),
-                oldBudgetId = any(),
+                oldBudgetIds = any(),
                 oldBudgetDelta = any(),
-                newBudgetId = any(),
+                newBudgetIds = any(),
                 newBudgetDelta = any(),
                 summaryUpserts = any(),
             )
@@ -738,7 +894,7 @@ class TransactionRepositoryImplTest {
                 id = any(),
                 walletId = any(),
                 walletDelta = any(),
-                budgetId = any(),
+                budgetIds = any(),
                 budgetDelta = any(),
                 summaryUpsert = any(),
                 pendingDelete = any(),
@@ -813,6 +969,21 @@ class TransactionRepositoryImplTest {
         walletId = "wallet-1",
         syncStatus = "SYNCED",
         createdAtEpochMs = Instant.parse("2026-08-01T00:00:00Z").toEpochMilli(),
+    )
+
+    private fun archivedFamilyWallet() = WalletEntity(
+        id = "wallet-1",
+        ownerId = "user-1",
+        familyId = "fam-1",
+        name = "Anak",
+        type = "family",
+        balance = 0L,
+        currency = "IDR",
+        icon = null,
+        color = null,
+        syncStatus = "SYNCED",
+        createdAtEpochMs = Instant.parse("2026-08-01T00:00:00Z").toEpochMilli(),
+        archivedAtEpochMs = Instant.parse("2026-09-01T00:00:00Z").toEpochMilli(),
     )
 
     private fun sampleEntity() = TransactionEntity(

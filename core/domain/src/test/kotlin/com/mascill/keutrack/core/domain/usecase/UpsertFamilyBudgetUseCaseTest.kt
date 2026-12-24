@@ -130,7 +130,7 @@ class UpsertFamilyBudgetUseCaseTest {
         assertThat(created?.spent).isEqualTo(400_000L)
         assertThat(created?.limit).isEqualTo(1_000_000L)
         assertThat(created?.familyId).isEqualTo(FAMILY_ID)
-        assertThat(created?.walletId).isEqualTo("w-fam")
+        assertThat(created?.walletId).isNull()
         assertThat(created?.syncStatus).isEqualTo(SyncStatus.PENDING)
         coVerify {
             budgetRepo.createBudget(match { it.spent == 400_000L && it.limit == 1_000_000L })
@@ -140,6 +140,10 @@ class UpsertFamilyBudgetUseCaseTest {
 
     @Test
     fun `seed counts the default category of every family wallet only`() = runTest {
+        walletRepo.familyWallets = listOf(
+            familyWallet(),
+            familyWallet().copy(id = "w-anak", name = "Anak"),
+        )
         every {
             transactionRepo.observeTransactions(
                 walletId = null,
@@ -163,6 +167,42 @@ class UpsertFamilyBudgetUseCaseTest {
         val result = useCase(params())
 
         assertThat(result.getOrNull()?.spent).isEqualTo(300_000L)
+    }
+
+    @Test
+    fun `seed skips expenses on archived family wallets`() = runTest {
+        walletRepo.familyWallets = listOf(
+            familyWallet(),
+            familyWallet().copy(
+                id = "w-anak",
+                name = "Anak",
+                archivedAt = Instant.parse("2026-09-01T00:00:00Z"),
+            ),
+        )
+        every {
+            transactionRepo.observeTransactions(
+                walletId = null,
+                familyId = FAMILY_ID,
+                type = TransactionType.EXPENSE,
+                categoryId = null,
+                startDate = null,
+                endDate = null,
+                limit = 1_000,
+                userId = null,
+            )
+        } returns flowOf(
+            listOf(
+                familyExpense(amount = 100_000L).copy(categoryId = "w-fam_cat_makanan"),
+                familyExpense(amount = 200_000L).copy(
+                    walletId = "w-anak",
+                    categoryId = "w-anak_cat_makanan",
+                ),
+            ),
+        )
+
+        val result = useCase(params())
+
+        assertThat(result.getOrNull()?.spent).isEqualTo(100_000L)
     }
 
     @Test
@@ -197,8 +237,16 @@ class UpsertFamilyBudgetUseCaseTest {
         assertThat(result.getOrNull()?.spent).isEqualTo(400_000L)
         assertThat(result.getOrNull()?.limit).isEqualTo(2_000_000L)
         assertThat(result.getOrNull()?.id).isEqualTo("b-existing")
+        assertThat(result.getOrNull()?.walletId).isNull()
         coVerify {
-            budgetRepo.updateBudget(match { it.id == "b-existing" && it.spent == 400_000L && it.limit == 2_000_000L })
+            budgetRepo.updateBudget(
+                match {
+                    it.id == "b-existing" &&
+                        it.spent == 400_000L &&
+                        it.limit == 2_000_000L &&
+                        it.walletId == null
+                },
+            )
         }
         coVerify(exactly = 0) { budgetRepo.createBudget(any()) }
     }
