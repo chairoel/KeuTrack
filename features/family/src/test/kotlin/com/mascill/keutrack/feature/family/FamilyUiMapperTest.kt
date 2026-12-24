@@ -337,6 +337,35 @@ class FamilyUiMapperTest {
         assertThat(state.selectedMonthLabel).isEqualTo("Agustus 2026")
         assertThat(state.canSelectNextMonth).isFalse()
         assertThat(state.canSelectPreviousMonth).isTrue()
+        assertThat(state.hasFamilyWallet).isTrue()
+        assertThat(state.familyWallets).hasSize(1)
+    }
+
+    @Test
+    fun `hasFamilyWallet stays true when remaining active wallet is not the oldest`() {
+        val newer =
+            familyWallet().copy(
+                id = "w-anak",
+                name = "Anak",
+                createdAt = Instant.parse("2026-09-01T00:00:00Z"),
+            )
+        val state =
+            FamilyUiMapper.toUiState(
+                user = user(familyId = "fam-1", familyRole = FamilyRole.MEMBER.value),
+                familyGroup = familyGroup(),
+                walletSummary = WalletSummary(null, listOf(newer), 0L, newer.balance),
+                selectedMonthTxs = emptyList(),
+                priorMonthTxs = emptyList(),
+                budgets = emptyList(),
+                categoriesById = emptyMap(),
+                selectedPeriod = PeriodBounds.containing(LocalDate.of(2026, 8, 15), 1),
+                cycleStartDay = 1,
+                today = LocalDate.of(2026, 8, 15),
+            )
+
+        assertThat(state.hasFamilyWallet).isTrue()
+        assertThat(state.familyWalletId).isEqualTo("w-anak")
+        assertThat(state.familyWallets.map { it.id }).containsExactly("w-anak")
     }
 
     @Test

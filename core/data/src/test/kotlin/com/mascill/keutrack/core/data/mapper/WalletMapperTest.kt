@@ -25,6 +25,7 @@ class WalletMapperTest {
             color = "#123456",
             syncStatus = SyncStatus.PENDING,
             createdAt = Instant.parse("2026-08-01T00:00:00Z"),
+            archivedAt = Instant.parse("2026-09-01T00:00:00Z"),
         )
 
         val restored = mapper.toDomain(mapper.toEntity(original))
@@ -32,6 +33,25 @@ class WalletMapperTest {
         assertThat(restored).isEqualTo(original)
         assertThat(restored.balance).isEqualTo(1_250_000L)
         assertThat(restored.type).isEqualTo(WalletType.FAMILY)
+        assertThat(restored.archivedAt).isEqualTo(Instant.parse("2026-09-01T00:00:00Z"))
+        assertThat(restored.isArchived).isTrue()
+    }
+
+    @Test
+    fun `null archivedAt round-trips as active wallet`() {
+        val original = Wallet(
+            id = "w-active",
+            ownerId = "user-1",
+            name = "Dompet Utama",
+            type = WalletType.PERSONAL,
+            balance = 0L,
+            createdAt = Instant.parse("2026-08-01T00:00:00Z"),
+        )
+
+        val restored = mapper.toDomain(mapper.toEntity(original))
+
+        assertThat(restored.archivedAt).isNull()
+        assertThat(restored.isArchived).isFalse()
     }
 
     @Test

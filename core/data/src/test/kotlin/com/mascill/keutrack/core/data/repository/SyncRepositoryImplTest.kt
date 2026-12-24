@@ -460,6 +460,53 @@ class SyncRepositoryImplTest {
     }
 
     @Test
+    fun `syncFamilyData keeps two remote family wallets locally`() = runTest {
+        val oldest = familyWallet(id = "w-old", createdAt = Instant.parse("2026-01-01T00:00:00Z"))
+        val extra = familyWallet(id = "w-new", createdAt = Instant.parse("2026-08-01T00:00:00Z"))
+        coEvery { walletRemote.getByFamilyId("fam-1") } returns listOf(oldest, extra)
+        coEvery { transactionRemote.getByFamilyId("fam-1", limit = 200) } returns emptyList()
+        coEvery { transactionLocal.getPending() } returns emptyList()
+        coEvery { transactionLocal.getPendingDeletes() } returns emptyList()
+        coEvery { transactionLocal.getByFamilyId("fam-1") } returns emptyList()
+        coEvery { walletLocal.getById(any()) } returns null
+        coEvery { walletLocal.getByFamilyId("fam-1") } returns emptyList()
+
+        repo.syncFamilyData("fam-1")
+
+        coVerify { walletLocal.upsert(match { it.id == "w-old" }) }
+        coVerify { walletLocal.upsert(match { it.id == "w-new" }) }
+        coVerify(exactly = 0) { walletLocal.delete(any()) }
+    }
+
+    @Test
+    fun `syncFamilyData hydrates archived family wallet`() = runTest {
+        val archived =
+            familyWallet(id = "w-archived").copy(
+                archivedAt = Instant.parse("2026-09-01T00:00:00Z"),
+            )
+        coEvery { walletRemote.getByFamilyId("fam-1") } returns listOf(archived)
+        coEvery { transactionRemote.getByFamilyId("fam-1", limit = 200) } returns emptyList()
+        coEvery { transactionLocal.getPending() } returns emptyList()
+        coEvery { transactionLocal.getPendingDeletes() } returns emptyList()
+        coEvery { transactionLocal.getByFamilyId("fam-1") } returns emptyList()
+        coEvery { walletLocal.getById("w-archived") } returns null
+        coEvery { walletLocal.getByFamilyId("fam-1") } returns emptyList()
+
+        repo.syncFamilyData("fam-1")
+
+        coVerify {
+            walletLocal.upsert(
+                match { entity ->
+                    entity.id == "w-archived" &&
+                        entity.archivedAtEpochMs ==
+                        Instant.parse("2026-09-01T00:00:00Z").toEpochMilli()
+                },
+            )
+        }
+        coVerify(exactly = 0) { walletLocal.delete(any()) }
+    }
+
+    @Test
     fun `syncFamilyData hydrates remote family budgets as synced`() = runTest {
         stubFamilyPull()
         val remote = familyBudget(limit = 1_000_000L, spent = 400_000L)
@@ -1048,14 +1095,18 @@ class SyncRepositoryImplTest {
         syncStatus = SyncStatus.PENDING.name,
     )
 
-    private fun familyWallet(balance: Long) = Wallet(
-        id = "w-fam",
+    private fun familyWallet(
+        balance: Long = 0L,
+        id: String = "w-fam",
+        createdAt: Instant = Instant.parse("2026-08-01T00:00:00Z"),
+    ) = Wallet(
+        id = id,
         ownerId = "user-1",
         familyId = "fam-1",
         name = "Dompet Keluarga",
         type = WalletType.FAMILY,
         balance = balance,
-        createdAt = Instant.parse("2026-08-01T00:00:00Z"),
+        createdAt = createdAt,
     )
 
     private fun localFamilyTx(

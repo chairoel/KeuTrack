@@ -65,6 +65,23 @@ class GetWalletSummaryUseCaseTest {
         }
     }
 
+    @Test
+    fun `archived family wallets are excluded from summary totals`() = runTest {
+        val active = wallet("w-f1", WalletType.FAMILY, 7_000L, familyId = "fam-1")
+        val archived =
+            wallet("w-f2", WalletType.FAMILY, 3_000L, familyId = "fam-1")
+                .copy(archivedAt = Instant.parse("2026-09-01T00:00:00Z"))
+        every { walletRepo.observeWallets() } returns flowOf(listOf(active, archived))
+
+        useCase().test {
+            val summary = awaitItem()
+            assertThat(summary.familyWallets).containsExactly(active)
+            assertThat(summary.totalFamilyBalance).isEqualTo(7_000L)
+            assertThat(summary.archivedFamilyWalletIds).containsExactly("w-f2")
+            awaitComplete()
+        }
+    }
+
     private fun wallet(
         id: String,
         type: WalletType,
