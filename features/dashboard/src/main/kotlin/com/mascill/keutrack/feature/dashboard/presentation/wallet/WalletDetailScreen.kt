@@ -5,10 +5,16 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.CircularProgressIndicator
 import androidx.compose.material.Icon
 import androidx.compose.material.IconButton
@@ -24,6 +30,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.mascill.keutrack.core.designsystem.component.KeuTrackButton
 import com.mascill.keutrack.core.designsystem.component.KeuTrackCard
+import com.mascill.keutrack.core.designsystem.component.KeuTrackCategoryChip
 import com.mascill.keutrack.core.designsystem.component.KeuTrackTopBar
 import com.mascill.keutrack.core.designsystem.component.snackbar.KeuTrackInlineSnackbar
 import com.mascill.keutrack.core.designsystem.model.KeuTrackButtonStyle
@@ -38,6 +45,9 @@ private const val DETAIL_RENAME = "Rename wallet"
 private const val DETAIL_ARCHIVE = "Arsipkan wallet"
 private const val DETAIL_ARCHIVED_NOTE = "Wallet ini sudah diarsipkan."
 private const val DETAIL_ERROR_DISMISS = "Tutup"
+private const val DETAIL_CATEGORIES_TITLE = "Kategori wallet"
+private const val DETAIL_MANAGE_CATEGORIES = "Kelola kategori"
+private const val DETAIL_CHIP_WIDTH = 72
 
 @Composable
 fun WalletDetailScreen(
@@ -45,6 +55,7 @@ fun WalletDetailScreen(
     onBack: () -> Unit,
     onRenameClick: () -> Unit = {},
     onArchiveClick: () -> Unit = {},
+    onManageCategoriesClick: () -> Unit = {},
     onDismissError: () -> Unit = {},
 ) {
     val pageBg = KeuTrackTheme.contentColors.pageColor
@@ -112,6 +123,8 @@ fun WalletDetailScreen(
                                 .fillMaxSize()
                                 .background(pageBg)
                                 .padding(innerPadding)
+                                .navigationBarsPadding()
+                                .verticalScroll(rememberScrollState())
                                 .padding(
                                     horizontal = DETAIL_CONTENT_PH.dp,
                                     vertical = DETAIL_CONTENT_PT.dp,
@@ -147,6 +160,14 @@ fun WalletDetailScreen(
                             }
                         }
 
+                        if (uiState.categories.isNotEmpty()) {
+                            WalletCategoriesSection(
+                                categories = uiState.categories,
+                                canManage = uiState.canManageCategories,
+                                onManageClick = onManageCategoriesClick,
+                            )
+                        }
+
                         if (uiState.canManage) {
                             KeuTrackButton(
                                 text = DETAIL_RENAME,
@@ -176,6 +197,46 @@ fun WalletDetailScreen(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun WalletCategoriesSection(
+    categories: List<CategoryItemUi>,
+    canManage: Boolean,
+    onManageClick: () -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(
+            text = DETAIL_CATEGORIES_TITLE,
+            style = KeuTrackTheme.typography.headingBold20,
+            color = KeuTrackTheme.textColors.title,
+        )
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            categories.forEach { category ->
+                KeuTrackCategoryChip(
+                    label = category.name,
+                    selected = false,
+                    onClick = { if (canManage) onManageClick() },
+                    icon = categoryIcon(category.iconKey),
+                    containerColor = categoryColor(category.colorHex),
+                    modifier = Modifier.width(DETAIL_CHIP_WIDTH.dp),
+                )
+            }
+        }
+        if (canManage) {
+            KeuTrackButton(
+                text = DETAIL_MANAGE_CATEGORIES,
+                onClick = onManageClick,
+                style = KeuTrackButtonStyle.Secondary,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+    }
+}
+
 @Preview(showBackground = true, name = "Wallet detail")
 @Composable
 private fun WalletDetailScreenPreview() {
@@ -190,6 +251,8 @@ private fun WalletDetailScreenPreview() {
                     subtitle = "Shared · dibuat Sari",
                     isFamilyWallet = true,
                     canManage = true,
+                    categories = previewCategories,
+                    canManageCategories = true,
                 ),
             onBack = {},
         )

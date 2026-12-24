@@ -11,6 +11,9 @@ data class WalletDetailUIState(
     val isFamilyWallet: Boolean = false,
     val isArchived: Boolean = false,
     val canManage: Boolean = false,
+    /** Active categories of this wallet. */
+    val categories: List<CategoryItemUi> = emptyList(),
+    val canManageCategories: Boolean = false,
     val showRenameDialog: Boolean = false,
     val showArchiveDialog: Boolean = false,
     val renameInput: String = "",
