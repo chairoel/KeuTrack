@@ -21,6 +21,11 @@ import com.mascill.keutrack.feature.transaction.navigation.TransactionRoute
 import com.mascill.keutrack.feature.transaction.navigation.navigateToTransaction
 import com.mascill.keutrack.feature.transaction.navigation.navigateToTransactionHistory
 import com.mascill.keutrack.feature.transaction.navigation.transactionGraph
+import com.mascill.keutrack.feature.dashboard.presentation.navigation.CreateFamilyWalletRoute
+import com.mascill.keutrack.feature.dashboard.presentation.navigation.WalletDetailRoute
+import com.mascill.keutrack.feature.dashboard.presentation.navigation.navigateToCreateFamilyWallet
+import com.mascill.keutrack.feature.dashboard.presentation.navigation.navigateToWalletDetail
+import com.mascill.keutrack.feature.dashboard.presentation.navigation.walletGraph
 
 /**
  * Top-level navigation graph. Navigation is organized as explained at
@@ -47,7 +52,9 @@ fun KeuTrackNavHost(
         val destination = entry.destination
         val isProtected = destination.hasRoute<HomeRoute>() ||
             destination.hasRoute<TransactionRoute>() ||
-            destination.hasRoute<TransactionHistoryRoute>()
+            destination.hasRoute<TransactionHistoryRoute>() ||
+            destination.hasRoute<WalletDetailRoute>() ||
+            destination.hasRoute<CreateFamilyWalletRoute>()
         if (!isProtected) return@LaunchedEffect
 
         when {
@@ -114,8 +121,18 @@ fun KeuTrackNavHost(
                 onViewAllFamilyHistory = {
                     navController.navigateToTransactionHistory(familyOnly = true)
                 },
+                onWalletClick = { walletId ->
+                    navController.navigateToWalletDetail(walletId)
+                },
+                onAddFamilyWallet = {
+                    navController.navigateToCreateFamilyWallet()
+                },
             )
         }
+
+        walletGraph(
+            onBack = { navController.popBackStack() },
+        )
 
         transactionGraph(
             onBack = { navController.popBackStack() },

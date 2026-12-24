@@ -37,6 +37,8 @@ fun HomeShell(
     onViewAllTransactions: () -> Unit = {},
     onViewAllPersonalHistory: () -> Unit = {},
     onViewAllFamilyHistory: () -> Unit = {},
+    onWalletClick: (String) -> Unit = {},
+    onAddFamilyWallet: () -> Unit = {},
 ) {
     val homeNavController = rememberNavController()
     HomeShellContent(
@@ -46,6 +48,8 @@ fun HomeShell(
         onViewAllTransactions = onViewAllTransactions,
         onViewAllPersonalHistory = onViewAllPersonalHistory,
         onViewAllFamilyHistory = onViewAllFamilyHistory,
+        onWalletClick = onWalletClick,
+        onAddFamilyWallet = onAddFamilyWallet,
     )
 }
 
@@ -57,6 +61,8 @@ private fun HomeShellContent(
     onViewAllTransactions: () -> Unit,
     onViewAllPersonalHistory: () -> Unit,
     onViewAllFamilyHistory: () -> Unit,
+    onWalletClick: (String) -> Unit,
+    onAddFamilyWallet: () -> Unit,
 ) {
     val backStackEntry by homeNavController.currentBackStackEntryAsState()
     val currentDestination = backStackEntry?.destination
@@ -112,6 +118,8 @@ private fun HomeShellContent(
             onViewAllTransactions = onViewAllTransactions,
             onViewAllPersonalHistory = onViewAllPersonalHistory,
             onViewAllFamilyHistory = onViewAllFamilyHistory,
+            onWalletClick = onWalletClick,
+            onAddFamilyWallet = onAddFamilyWallet,
         )
     }
 }
@@ -129,6 +137,8 @@ private fun HomeNavHost(
     onViewAllTransactions: () -> Unit,
     onViewAllPersonalHistory: () -> Unit,
     onViewAllFamilyHistory: () -> Unit,
+    onWalletClick: (String) -> Unit,
+    onAddFamilyWallet: () -> Unit,
 ) {
     NavHost(
         navController = navController,
@@ -153,13 +163,17 @@ private fun HomeNavHost(
             onViewAllTransactions = onViewAllTransactions,
             onViewAllPersonalHistory = onViewAllPersonalHistory,
             onViewAllFamilyHistory = onViewAllFamilyHistory,
+            onWalletClick = onWalletClick,
         )
         familyGraph(
             onAddTransaction = onAddTransaction,
             onViewAllTransactions = onViewAllFamilyHistory,
+            onWalletClick = onWalletClick,
+            onAddFamilyWallet = onAddFamilyWallet,
         )
         settingsGraph(
             onSignOutSuccess = onSignOutSuccess,
+            onWalletClick = onWalletClick,
         )
     }
 }
