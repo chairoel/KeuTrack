@@ -51,12 +51,12 @@ interface TransactionLocalDataSource {
 
     /**
      * Atomic local write for a new transaction:
-     * insert txn + wallet balance delta + optional budget spent + category summary upsert.
+     * insert txn + wallet balance delta + budget spent deltas + category summary upsert.
      */
     suspend fun applyNewTransactionAtomically(
         transaction: TransactionEntity,
         walletDelta: Long,
-        budgetIdToIncrement: String?,
+        budgetIdsToIncrement: List<String>,
         summaryUpsert: CategorySummaryEntity,
     )
 
@@ -69,9 +69,9 @@ interface TransactionLocalDataSource {
         oldWalletId: String,
         oldWalletDelta: Long,
         newWalletDelta: Long,
-        oldBudgetId: String?,
+        oldBudgetIds: List<String>,
         oldBudgetDelta: Long,
-        newBudgetId: String?,
+        newBudgetIds: List<String>,
         newBudgetDelta: Long,
         summaryUpserts: List<CategorySummaryEntity>,
     )
@@ -85,7 +85,7 @@ interface TransactionLocalDataSource {
         id: String,
         walletId: String,
         walletDelta: Long,
-        budgetId: String?,
+        budgetIds: List<String>,
         budgetDelta: Long,
         summaryUpsert: CategorySummaryEntity?,
         pendingDelete: PendingTransactionDeleteEntity? = null,

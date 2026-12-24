@@ -84,3 +84,19 @@ val migration3To4 = object : Migration(3, 4) {
         )
     }
 }
+
+/**
+ * Family budgets become family-scoped: `walletId` is cleared when the row is a
+ * default-key target. Wallet budgets keep their wallet id and wallet category id.
+ */
+val migration4To5 = object : Migration(4, 5) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        val defaultKeys = DefaultCategories.keys.joinToString { "'$it'" }
+        db.execSQL(
+            """
+            UPDATE budgets SET walletId = NULL
+            WHERE familyId IS NOT NULL AND familyId != '' AND categoryId IN ($defaultKeys)
+            """.trimIndent(),
+        )
+    }
+}

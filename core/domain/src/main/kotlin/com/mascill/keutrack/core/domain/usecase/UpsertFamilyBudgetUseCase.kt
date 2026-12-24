@@ -58,11 +58,13 @@ class UpsertFamilyBudgetUseCase @Inject constructor(
             )
         }
 
-        val familyWallet =
+        val familyWallets =
             walletRepository.observeWalletsByType(WalletType.FAMILY).first()
-                .filter { it.familyId == familyId }
-                .minByOrNull { it.createdAt }
-                ?: return Result.failure(IllegalStateException("Dompet keluarga belum siap"))
+                .filter { it.familyId == familyId && !it.isArchived }
+        if (familyWallets.isEmpty()) {
+            return Result.failure(IllegalStateException("Dompet keluarga belum siap"))
+        }
+        val activeWalletIds = familyWallets.map { it.id }.toSet()
 
         if (!isValidMonth(params.month)) {
             return Result.failure(IllegalArgumentException("Format bulan tidak valid"))
@@ -76,7 +78,7 @@ class UpsertFamilyBudgetUseCase @Inject constructor(
                     month = params.month,
                 )
             if (existing != null) {
-                val updated = existing.copy(limit = params.limit)
+                val updated = existing.copy(limit = params.limit, walletId = null)
                 budgetRepository.updateBudget(updated)
                 Result.success(updated)
             } else {
@@ -93,10 +95,11 @@ class UpsertFamilyBudgetUseCase @Inject constructor(
                             month = params.month,
                             periodStart = params.periodStart,
                             periodEnd = params.periodEnd,
+                            activeWalletIds = activeWalletIds,
                         ),
                         period = BudgetPeriod.MONTHLY,
                         month = params.month,
-                        walletId = familyWallet.id,
+                        walletId = null,
                         syncStatus = SyncStatus.PENDING,
                     )
                 budgetRepository.createBudget(created)
@@ -115,6 +118,7 @@ class UpsertFamilyBudgetUseCase @Inject constructor(
         month: String,
         periodStart: Instant?,
         periodEnd: Instant?,
+        activeWalletIds: Set<String>,
     ): Long =
         transactionRepository
             .observeTransactions(
@@ -125,6 +129,7 @@ class UpsertFamilyBudgetUseCase @Inject constructor(
                 limit = SEED_TX_LIMIT,
             )
             .first()
+            .filter { it.walletId in activeWalletIds }
             // Each family wallet has its own id for a default category.
             .filter { DefaultCategories.budgetKey(it.categoryId) == categoryId }
             .filter { tx ->

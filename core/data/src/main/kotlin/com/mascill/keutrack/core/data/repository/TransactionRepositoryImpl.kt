@@ -5,7 +5,8 @@ import com.mascill.keutrack.core.data.datasource.local.BudgetLocalDataSource
 import com.mascill.keutrack.core.data.datasource.local.CategoryLocalDataSource
 import com.mascill.keutrack.core.data.datasource.local.CategorySummaryLocalDataSource
 import com.mascill.keutrack.core.data.datasource.local.TransactionLocalDataSource
-import com.mascill.keutrack.core.data.datasource.local.findBudgetForExpense
+import com.mascill.keutrack.core.data.datasource.local.WalletLocalDataSource
+import com.mascill.keutrack.core.data.datasource.local.findBudgetsForExpense
 import com.mascill.keutrack.core.data.db.entity.BudgetEntity
 import com.mascill.keutrack.core.data.db.entity.CategorySummaryEntity
 import com.mascill.keutrack.core.data.db.entity.PendingTransactionDeleteEntity
@@ -35,6 +36,7 @@ class TransactionRepositoryImpl @Inject constructor(
     private val budgetLocal: BudgetLocalDataSource,
     private val summaryLocal: CategorySummaryLocalDataSource,
     private val categoryLocal: CategoryLocalDataSource,
+    private val walletLocal: WalletLocalDataSource,
     private val mapper: TransactionMapper,
     private val summaryMapper: CategorySummaryMapper,
     private val syncScheduler: SyncScheduler,
@@ -106,7 +108,7 @@ class TransactionRepositoryImpl @Inject constructor(
             local.applyNewTransactionAtomically(
                 transaction = mapper.toEntity(pending),
                 walletDelta = walletDeltaFor(pending),
-                budgetIdToIncrement = budgetMatch(pending, month)?.id,
+                budgetIdsToIncrement = budgetMatches(pending, month).map { it.id },
                 summaryUpsert = summaryMapper.toEntity(summary),
             )
             syncScheduler.enqueueSync()
@@ -122,18 +124,18 @@ class TransactionRepositoryImpl @Inject constructor(
             val pending = transaction.copy(syncStatus = SyncStatus.PENDING)
             val oldMonth = monthKey(old)
             val newMonth = monthKey(pending)
-            val oldBudget = budgetMatch(old, oldMonth)
-            val newBudget = budgetMatch(pending, newMonth)
+            val oldBudgets = budgetMatches(old, oldMonth)
+            val newBudgets = budgetMatches(pending, newMonth)
 
             local.applyUpdatedTransactionAtomically(
                 updated = mapper.toEntity(pending),
                 oldWalletId = old.walletId,
                 oldWalletDelta = -walletDeltaFor(old),
                 newWalletDelta = walletDeltaFor(pending),
-                oldBudgetId = oldBudget?.id,
-                oldBudgetDelta = budgetDeltaFor(old, oldBudget, sign = -1),
-                newBudgetId = newBudget?.id,
-                newBudgetDelta = budgetDeltaFor(pending, newBudget, sign = +1),
+                oldBudgetIds = oldBudgets.map { it.id },
+                oldBudgetDelta = budgetDeltaFor(old, oldBudgets, sign = -1),
+                newBudgetIds = newBudgets.map { it.id },
+                newBudgetDelta = budgetDeltaFor(pending, newBudgets, sign = +1),
                 summaryUpserts = buildSummaryUpserts(old, pending, oldMonth, newMonth),
             )
             syncScheduler.enqueueSync()
@@ -147,7 +149,7 @@ class TransactionRepositoryImpl @Inject constructor(
             val existing = local.getById(id) ?: return
             val old = mapper.toDomain(existing)
             val month = monthKey(old)
-            val budget = budgetMatch(old, month)
+            val budgets = budgetMatches(old, month)
             val summary = summaryAfterDelta(
                 base = summaryOrEmpty(month, old),
                 transaction = old,
@@ -158,8 +160,8 @@ class TransactionRepositoryImpl @Inject constructor(
                 id = id,
                 walletId = old.walletId,
                 walletDelta = -walletDeltaFor(old),
-                budgetId = budget?.id,
-                budgetDelta = budgetDeltaFor(old, budget, sign = -1),
+                budgetIds = budgets.map { it.id },
+                budgetDelta = budgetDeltaFor(old, budgets, sign = -1),
                 summaryUpsert = summaryMapper.toEntity(summary),
                 pendingDelete = pendingDeleteOf(old),
             )
@@ -262,23 +264,21 @@ class TransactionRepositoryImpl @Inject constructor(
         )
     }
 
-    private suspend fun budgetMatch(transaction: Transaction, month: String): BudgetEntity? =
-        if (transaction.type == TransactionType.EXPENSE) {
-            budgetLocal.findBudgetForExpense(
-                month = month,
-                categoryId = transaction.categoryId,
-                familyId = transaction.familyId,
-            )
-        } else {
-            null
-        }
+    private suspend fun budgetMatches(transaction: Transaction, month: String): List<BudgetEntity> =
+        findBudgetsForExpense(
+            budgetLocal = budgetLocal,
+            categoryLocal = categoryLocal,
+            walletLocal = walletLocal,
+            transaction = transaction,
+            month = month,
+        )
 
     private fun budgetDeltaFor(
         transaction: Transaction,
-        budget: BudgetEntity?,
+        budgets: List<BudgetEntity>,
         sign: Int,
     ): Long =
-        if (transaction.type == TransactionType.EXPENSE && budget != null) {
+        if (transaction.type == TransactionType.EXPENSE && budgets.isNotEmpty()) {
             transaction.amount * sign
         } else {
             0L

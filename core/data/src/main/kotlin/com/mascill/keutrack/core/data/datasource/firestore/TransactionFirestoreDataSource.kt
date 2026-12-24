@@ -38,9 +38,9 @@ class TransactionFirestoreDataSource @Inject constructor(
         oldWalletId: String?,
         oldWalletDelta: Long,
         newWalletDelta: Long,
-        oldBudgetId: String?,
+        oldBudgetIds: List<String>,
         oldBudgetDelta: Long,
-        newBudgetId: String?,
+        newBudgetIds: List<String>,
         newBudgetDelta: Long,
         summaries: List<CategorySummary>,
     ) {
@@ -73,11 +73,11 @@ class TransactionFirestoreDataSource @Inject constructor(
                 )
             }
 
-            val budgetIncrements = netIncrements(
+            val budgetIncrements = netBudgetIncrements(
                 applyOld = isUpdate,
-                oldId = oldBudgetId,
+                oldIds = oldBudgetIds,
                 oldDelta = oldBudgetDelta,
-                newId = newBudgetId,
+                newIds = newBudgetIds,
                 newDelta = newBudgetDelta,
             )
             budgetIncrements.forEach { (budgetId, delta) ->
@@ -107,7 +107,7 @@ class TransactionFirestoreDataSource @Inject constructor(
     suspend fun deleteTransactionWithReverse(
         transactionId: String,
         expected: Transaction?,
-        budgetId: String?,
+        budgetIds: List<String>,
         budgetDelta: Long,
         walletDelta: Long,
         summaries: List<CategorySummary>,
@@ -135,12 +135,14 @@ class TransactionFirestoreDataSource @Inject constructor(
                     FieldValue.increment(walletInc),
                 )
             }
-            if (budgetId != null && budgetDelta != 0L) {
-                fsTxn.update(
-                    firestore.collection(COLLECTION_BUDGETS).document(budgetId),
-                    FIELD_SPENT,
-                    FieldValue.increment(budgetDelta),
-                )
+            if (budgetDelta != 0L) {
+                budgetIds.distinct().forEach { budgetId ->
+                    fsTxn.update(
+                        firestore.collection(COLLECTION_BUDGETS).document(budgetId),
+                        FIELD_SPENT,
+                        FieldValue.increment(budgetDelta),
+                    )
+                }
             }
 
             fsTxn.delete(txnRef)
@@ -225,6 +227,25 @@ class TransactionFirestoreDataSource @Inject constructor(
         }
         if (newId != null) {
             inc[newId] = (inc[newId] ?: 0L) + newDelta
+        }
+        return inc.filterValues { it != 0L }
+    }
+
+    private fun netBudgetIncrements(
+        applyOld: Boolean,
+        oldIds: List<String>,
+        oldDelta: Long,
+        newIds: List<String>,
+        newDelta: Long,
+    ): Map<String, Long> {
+        val inc = mutableMapOf<String, Long>()
+        if (applyOld) {
+            oldIds.distinct().forEach { id ->
+                inc[id] = (inc[id] ?: 0L) + oldDelta
+            }
+        }
+        newIds.distinct().forEach { id ->
+            inc[id] = (inc[id] ?: 0L) + newDelta
         }
         return inc.filterValues { it != 0L }
     }

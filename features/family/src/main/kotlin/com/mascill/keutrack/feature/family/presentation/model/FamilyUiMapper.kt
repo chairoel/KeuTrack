@@ -178,8 +178,8 @@ internal object FamilyUiMapper {
     /**
      * Shared Budgets: one row per category from this month's family expenses.
      * Budget limits overlay progress when a shared budget exists for that category.
-     * A default category is one row across all family wallets; custom ones stay apart
-     * and cannot carry a family target.
+     * A default category is one row across all family wallets. Custom categories
+     * stay on the wallet budget and do not appear here.
      */
     fun toBudgetRows(
         budgets: List<Budget>,
@@ -190,13 +190,15 @@ internal object FamilyUiMapper {
             transactions
                 .filter { it.type == TransactionType.EXPENSE }
                 .groupBy { DefaultCategories.budgetKey(it.categoryId) }
+                .filterKeys { it in DefaultCategories.keys }
                 .mapValues { (_, txs) -> txs.sumOf { it.amount } }
+        val familyBudgets = budgets.filter { it.walletId.isNullOrBlank() }
         val limitByCategory =
-            budgets
+            familyBudgets
                 .groupBy { it.categoryId }
                 .mapValues { (_, categoryBudgets) -> categoryBudgets.sumOf { it.limit } }
         val spentFromBudget =
-            budgets
+            familyBudgets
                 .groupBy { it.categoryId }
                 .mapValues { (_, categoryBudgets) -> categoryBudgets.sumOf { it.spent } }
         val monthlyTotal = spentByCategory.values.sum()
@@ -266,7 +268,9 @@ internal object FamilyUiMapper {
         familyId: String?,
     ): List<Budget> =
         budgets.filter { budget ->
-            !familyId.isNullOrBlank() && budget.familyId == familyId
+            !familyId.isNullOrBlank() &&
+                budget.familyId == familyId &&
+                budget.walletId.isNullOrBlank()
         }
 
     fun savingTogetherInsight(
