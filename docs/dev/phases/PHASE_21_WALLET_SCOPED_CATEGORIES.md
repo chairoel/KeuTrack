@@ -3,7 +3,7 @@
 > **Modul target:** `:core:domain` + `:core:data` (Category `walletId` + `defaultKey`, seed per wallet, CRUD, sync `/categories`, rules) → `:features:transaction` (chip kategori ikut wallet) → `:features:dashboard` (detail wallet + kelola kategori)
 > **Estimasi:** ~4–6 hari · **21a** ~1.5–2 hari (schema + migrasi + seed) · **21b** ~1–1.5 hari (CRUD + sync + rules) · **21c** ~1–1.5 hari (New Entry + kelola UI) · **21d** ~0.5 hari (tes + QA)
 > **Prasyarat:** Phase 20 ✅ (banyak wallet family + detail) · Phase 5 ✅ (10 kategori default lokal) · Phase 11 ✅ (budget keluarga pakai `categoryId` default)
-> **Status:** **planned** (2026-12-20)
+> **Status:** **done** (2026-12-24) · rules `/categories` published + QA 2 akun sync kategori lulus
 > **Desain:** [`../design/FAMILY_MULTI_WALLET_AND_CATEGORY_DESIGN.md`](../design/FAMILY_MULTI_WALLET_AND_CATEGORY_DESIGN.md) §5.6–5.9, §6.3
 > **Sebelumnya:** [`PHASE_20_FAMILY_MULTI_WALLET.md`](./PHASE_20_FAMILY_MULTI_WALLET.md) · **Lanjutan:** [`PHASE_22_DUAL_FAMILY_WALLET_BUDGETS.md`](./PHASE_22_DUAL_FAMILY_WALLET_BUDGETS.md)
 > **Hasil akhir:** Setiap wallet punya set kategorinya sendiri. Default 10 kategori di-seed per wallet. User bisa menambah kategori kustom di wallet itu. New Entry menampilkan kategori wallet terpilih. Kategori family wallet ter-sync ke anggota.
@@ -14,12 +14,22 @@
 
 | Slice | Task | Status |
 |-------|------|--------|
-| 21a | Task 1–3 — schema + migrasi data lama + seed per wallet | Planned |
-| 21b | Task 4–6 — CRUD + Firestore pull/push + rules | Planned |
-| 21c | Task 7–9 — New Entry filter wallet + UI kelola | Planned |
-| 21d | Task 10 — tes + assemble + QA | Planned |
+| 21a | Task 1–3 — schema + migrasi data lama + seed per wallet | ✅ Done |
+| 21b | Task 4–6 — CRUD + Firestore pull/push + rules | ✅ Done (rules published 2026-12-24) |
+| 21c | Task 7–9 — New Entry filter wallet + UI kelola | ✅ Done |
+| 21d | Task 10 — tes + assemble + QA | ✅ Done |
 
-**Berikutnya:** jangan mulai 21 sebelum Phase 20 wallet id stabil. Budget keluarga Phase 11 masih match `categoryId` global sampai Phase 22; 21 **wajib** menjaga `defaultKey` agar 22 bisa match.
+**Verifikasi 2026-12-24:** unit test devDebug + domain hijau, `assembleDevDebug` sukses. Migrasi 3→4 di atas data QA Phase 20 (2 emulator): 7 wallet × 10 kategori, 47/48 transaksi tetap menunjuk kategori wallet-nya. Di satu emulator: detail wallet, tambah + arsip kategori, New Entry ganti wallet, tab Family.
+
+**QA setelah rules published (2026-12-24):** kategori kustom yang dibuat dan diarsipkan di emulator-5554 terkirim (`SYNCED`, tanpa `PERMISSION_DENIED`) dan muncul di emulator-5556 setelah pull. Ubah nama dari A terlihat di B; ubah nama dan arsip dari B terlihat di A (kategori hilang dari daftar aktif).
+
+**Penyesuaian saat implementasi:**
+
+- Dokumen Firestore default personal ber-id `{walletId}_cat_*` (id lokal tetap `cat_*`), karena `cat_*` sama untuk semua user dan akan bentrok di `/categories`.
+- Transaksi family kini ber-`categoryId` `{walletId}_cat_*`, jadi matching budget keluarga Phase 11 memakai `defaultKey` sejak Phase 21 (tidak menunggu 22).
+- `Lainnya` tidak bisa diarsipkan.
+- Kategori kustom tampil di Shared Budgets (spent) tetapi tidak bisa diberi target.
+- Kedua device perlu build baru; build lama tidak mengenal id `{walletId}_cat_*`.
 
 ---
 
