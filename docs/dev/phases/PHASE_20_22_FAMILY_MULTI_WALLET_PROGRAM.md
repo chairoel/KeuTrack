@@ -1,6 +1,6 @@
 # Program — Multi Wallet Keluarga, Kategori per Wallet, Budget Ganda
 
-> **Status:** Phase 20 done (2026-12-24); Publish rules + QA 2 akun selesai. Phase 21 done (2026-12-24). Phase 22 planned.  
+> **Status:** Phase 20 done (2026-12-24); Publish rules + QA 2 akun selesai. Phase 21 done (2026-12-24). Phase 22 done (2026-12-24); tes + assemble + QA 2 akun lulus.  
 > **Desain (wireframe + alur):** [`../design/FAMILY_MULTI_WALLET_AND_CATEGORY_DESIGN.md`](../design/FAMILY_MULTI_WALLET_AND_CATEGORY_DESIGN.md)  
 > **Aturan:** komponen yang tidak terdampak tidak diubah. Personal tetap 1 wallet privat.
 

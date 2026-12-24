@@ -3,7 +3,7 @@
 > **Modul target:** `:core:domain` + `:core:data` (matching spent ganda, lookup wallet budget) → `:features:family` (Shared Budgets tetap; matching `defaultKey`) → `:features:dashboard` (atur budget wallet di detail)
 > **Estimasi:** ~3–5 hari · **22a** ~1.5–2 hari (matching + seed spent) · **22b** ~1–1.5 hari (authoring wallet + UI) · **22c** ~0.5–1 hari (sync reverse edit/delete + QA)
 > **Prasyarat:** Phase 11 ✅ (authoring + pull budget keluarga) · Phase 20 ✅ (banyak wallet) · Phase 21 ✅ (`defaultKey` + kategori per wallet)
-> **Status:** **planned** (2026-12-20)
+> **Status:** **done** (2026-12-24) · tes + assemble + QA 2 akun lulus
 > **Desain:** [`../design/FAMILY_MULTI_WALLET_AND_CATEGORY_DESIGN.md`](../design/FAMILY_MULTI_WALLET_AND_CATEGORY_DESIGN.md) §5.10–5.11, §6.4
 > **Sebelumnya:** [`PHASE_21_WALLET_SCOPED_CATEGORIES.md`](./PHASE_21_WALLET_SCOPED_CATEGORIES.md)
 > **Hasil akhir:** Owner mengatur budget keluarga hanya untuk kategori default (spent lintas wallet keluarga aktif). Owner juga mengatur budget per wallet (default + kustom). Satu expense default menaikkan **kedua** spent jika kedua limit ada. Anggota melihat progress, tidak menulis limit.
@@ -14,11 +14,18 @@
 
 | Slice | Task | Status |
 |-------|------|--------|
-| 22a | Task 1–3 — lookup ganda + increment/reverse | Planned |
-| 22b | Task 4–6 — upsert/delete wallet budget + UI detail | Planned |
-| 22c | Task 7 — tes + assemble + QA 2 akun | Planned |
+| 22a | Task 1–3 — lookup ganda + increment/reverse | ✅ Done |
+| 22b | Task 4–6 — upsert/delete wallet budget + UI detail | ✅ Done |
+| 22c | Task 7 — tes + assemble + QA 2 akun | ✅ Done |
 
-**Berikutnya:** jangan mulai 22 sebelum 21 `defaultKey` terpasang. Matching Phase 11 `categoryId == tx.categoryId` akan pecah setelah ID family menjadi `{walletId}_cat_*`.
+**Verifikasi 2026-12-24:** unit test `testDevDebugUnitTest` (budget/tx/sync/family/wallet mapper) hijau, `assembleDevDebug` sukses. Room 4→5 di 2 emulator. QA owner emulator-5556 + anggota emulator-5554: langkah 1–10 lulus.
+
+**Penyesuaian saat implementasi:**
+
+- Budget keluarga existing distem `walletId = null` lewat migrasi Room 4→5; pull menormalisasi `walletId` family-scope ke null.
+- Upsert budget yang sudah ada di Firestore hanya menulis `limit` dan `walletId`. `spent` tetap milik increment/reverse transaksi, supaya sync budget lalu sync tx tidak menghitung dua kali.
+- Create tx remote melewati increment jika budget dibuat setelah transaksi itu, karena seed spent sudah memasukkan nominalnya.
+- Display Shared Budgets dan budget wallet tetap memakai sum transaksi (Phase 11 P13). Baris QA yang sempat double-count sebelum perbaikan upsert bisa masih drift di field `spent` tersimpan; UI mengikuti sum tx.
 
 ---
 
@@ -168,10 +175,10 @@ Firestore tx write hari ini meng-increment **satu** `budgetId`. 22 wajib menguba
 
 ## 6. Prasyarat
 
-- [ ] Phase 21: setiap kategori wallet punya `defaultKey` atau kustom
-- [ ] Phase 21: family budget sheet sudah default-only
-- [ ] Phase 11 pull budgets by familyId
-- [ ] Branch: `feat/dual-family-wallet-budgets`
+- [x] Phase 21: setiap kategori wallet punya `defaultKey` atau kustom
+- [x] Phase 21: family budget sheet sudah default-only
+- [x] Phase 11 pull budgets by familyId
+- [x] Branch: `feat/dual-family-wallet-budgets`
 
 ---
 
@@ -357,18 +364,18 @@ Budget Makanan keluarga naik dari tx Rumah **dan** Anak.
 
 ## 15. Acceptance Criteria
 
-- [ ] Owner set budget keluarga Makanan; tx Rumah Makanan menaikkan spent
-- [ ] Tx Anak Makanan juga menaikkan budget keluarga yang sama
-- [ ] Owner set budget wallet Anak / Uang Saku; tx itu menaikkan budget wallet
-- [ ] Tx Anak Makanan menaikkan budget wallet Anak Makanan **dan** budget keluarga Makanan jika keduanya ada
-- [ ] Tx kustom tidak muncul di Shared Budgets keluarga
-- [ ] Hapus/edit tx reverse kedua spent
-- [ ] Anggota melihat limit keluarga dan wallet; tidak bisa simpan
-- [ ] Wallet arsip tidak menambah spent aktif
-- [ ] Tone 4 warna Shared Budgets tidak berubah
-- [ ] Kartu Family lain tidak berubah
-- [ ] Pull anggota melihat budget wallet + keluarga
-- [ ] `assembleDevDebug`
+- [x] Owner set budget keluarga Makanan; tx Rumah Makanan menaikkan spent
+- [x] Tx Anak Makanan juga menaikkan budget keluarga yang sama
+- [x] Owner set budget wallet Anak / Uang Saku; tx itu menaikkan budget wallet
+- [x] Tx Anak Makanan menaikkan budget wallet Anak Makanan **dan** budget keluarga Makanan jika keduanya ada
+- [x] Tx kustom tidak muncul di Shared Budgets keluarga
+- [x] Hapus/edit tx reverse kedua spent
+- [x] Anggota melihat limit keluarga dan wallet; tidak bisa simpan
+- [x] Wallet arsip tidak menambah spent aktif
+- [x] Tone 4 warna Shared Budgets tidak berubah
+- [x] Kartu Family lain tidak berubah
+- [x] Pull anggota melihat budget wallet + keluarga
+- [x] `assembleDevDebug`
 
 ---
 
@@ -462,6 +469,19 @@ Branch: `feat/dual-family-wallet-budgets`
 | 8 | Buka Family di akun B | Limit sama |
 | 9 | B tap Atur | Tidak bisa tulis |
 | 10 | Arsip wallet Anak | Spent aktif tidak termasuk tx Anak baru; history tetap |
+
+**Hasil QA 2026-12-24 (owner emulator-5556 Keutrack Test1, anggota emulator-5554 Keutrack Test2):**
+
+1. Owner set keluarga Makanan 2jt. Shared Budgets 762.000 / 2.000.000; seed dari wallet aktif; wallet arsip QA Anak 10rb tidak masuk.
+2. Tx `Dompet KeutrackTest` Makanan 100rb → spent keluarga 862.000.
+3. Tx Liburan Makanan 50rb → 912.000.
+4. Owner set Liburan Makanan 300rb. Detail wallet 459.000 / 300.000.
+5. Tx Liburan Makanan 20rb → wallet 479.000 dan keluarga 932.000.
+6. Tx kustom Uang Saku 30rb → budget wallet 30.000 / 200.000; Shared Budgets tidak menambah baris kustom; keluarga Makanan tetap 932.000.
+7. Hapus tx Liburan 20rb → keluarga 912.000 dan wallet 459.000.
+8. Anggota melihat limit keluarga 912.000 / 2.000.000 dan limit wallet yang sama.
+9. Anggota tidak melihat Atur / Atur budget wallet; tap baris tidak membuka sheet tulis.
+10. Wallet `QA Anak 22` dibuat, tx Makanan 40rb menaikkan spent keluarga, lalu diarsip. Daftar aktif menyembunyikan wallet itu, spent Makanan turun 40rb, History Log tetap menampilkan `QA22 Anak Makanan`. Picker New Entry tidak menawarkan wallet arsip. Anggota pull hasil yang sama.
 
 ---
 
