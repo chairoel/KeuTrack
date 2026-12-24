@@ -7,6 +7,7 @@ import com.mascill.keutrack.core.designsystem.format.CurrencyFormat
 import com.mascill.keutrack.core.domain.model.Budget
 import com.mascill.keutrack.core.domain.model.Category
 import com.mascill.keutrack.core.domain.model.CategoryType
+import com.mascill.keutrack.core.domain.model.DefaultCategories
 import com.mascill.keutrack.core.domain.model.FamilyGroup
 import com.mascill.keutrack.core.domain.model.FamilyRole
 import com.mascill.keutrack.core.domain.model.Transaction
@@ -116,7 +117,7 @@ internal object FamilyUiMapper {
                 selectedPeriod.start.isAfter(
                     currentPeriod.minusPeriods(MONTH_LOOK_BACK_LIMIT).start,
                 ),
-            expenseCategories = toExpenseCategoryOptions(categoriesById),
+            expenseCategories = toExpenseCategoryOptions(),
             familyWallets = toFamilyWalletRows(walletSummary.familyWallets),
         )
     }
@@ -177,6 +178,8 @@ internal object FamilyUiMapper {
     /**
      * Shared Budgets: one row per category from this month's family expenses.
      * Budget limits overlay progress when a shared budget exists for that category.
+     * A default category is one row across all family wallets; custom ones stay apart
+     * and cannot carry a family target.
      */
     fun toBudgetRows(
         budgets: List<Budget>,
@@ -186,7 +189,7 @@ internal object FamilyUiMapper {
         val spentByCategory =
             transactions
                 .filter { it.type == TransactionType.EXPENSE }
-                .groupBy { it.categoryId }
+                .groupBy { DefaultCategories.budgetKey(it.categoryId) }
                 .mapValues { (_, txs) -> txs.sumOf { it.amount } }
         val limitByCategory =
             budgets
@@ -204,13 +207,16 @@ internal object FamilyUiMapper {
             .map { categoryId ->
                 val spent = spentByCategory[categoryId] ?: spentFromBudget[categoryId] ?: 0L
                 val limit = limitByCategory[categoryId] ?: 0L
+                // Family targets use the catalog name, not one wallet's rename.
+                val template = DefaultCategories.template(categoryId)
+                val category = categoriesById[categoryId]
                 toCategoryBudgetRow(
                     categoryId = categoryId,
-                    title = categoriesById[categoryId]?.name ?: "Lainnya",
+                    title = template?.name ?: category?.name ?: "Lainnya",
                     spent = spent,
                     limit = limit,
                     monthlyTotal = monthlyTotal,
-                    barColorHex = categoriesById[categoryId]?.color ?: DEFAULT_BUDGET_BAR_COLOR,
+                    barColorHex = template?.color ?: category?.color ?: DEFAULT_BUDGET_BAR_COLOR,
                 )
             }
             .sortedByDescending { it.progress }
@@ -248,13 +254,12 @@ internal object FamilyUiMapper {
     fun formatBudgetMonth(month: YearMonth): String =
         month.format(BUDGET_MONTH_FORMATTER)
 
-    private fun toExpenseCategoryOptions(
-        categoriesById: Map<String, Category>,
-    ): List<FamilyBudgetCategoryOption> =
-        categoriesById.values
+    /** Family targets exist for default categories only, never a wallet's custom ones. */
+    private fun toExpenseCategoryOptions(): List<FamilyBudgetCategoryOption> =
+        DefaultCategories.templates
             .filter { it.type == CategoryType.EXPENSE }
             .sortedBy { it.name.lowercase(Locale.forLanguageTag("id-ID")) }
-            .map { FamilyBudgetCategoryOption(id = it.id, name = it.name) }
+            .map { FamilyBudgetCategoryOption(id = it.key, name = it.name) }
 
     fun filterSharedBudgets(
         budgets: List<Budget>,
@@ -350,6 +355,7 @@ internal object FamilyUiMapper {
                 FamilyBudgetBarTone.Neutral
             }
         return FamilyBudgetRowUi(
+            canSetTarget = categoryId in DefaultCategories.keys,
             categoryId = categoryId,
             title = title,
             spentLabel = CurrencyFormat.formatIdr(spent),

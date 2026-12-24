@@ -11,10 +11,10 @@ import com.mascill.keutrack.core.domain.model.TransactionWriteResult
 import com.mascill.keutrack.core.domain.repository.FamilyRepository
 import com.mascill.keutrack.core.domain.repository.UserRepository
 import com.mascill.keutrack.core.domain.usecase.DeleteTransactionUseCase
-import com.mascill.keutrack.core.domain.usecase.GetCategoriesUseCase
 import com.mascill.keutrack.core.domain.usecase.GetPeriodTotalsUseCase
 import com.mascill.keutrack.core.domain.usecase.GetTransactionsUseCase
 import com.mascill.keutrack.core.domain.usecase.GetWalletSummaryUseCase
+import com.mascill.keutrack.core.domain.usecase.ObserveCategoryLookupUseCase
 import com.mascill.keutrack.core.domain.usecase.ObservePeriodPreferencesUseCase
 import com.mascill.keutrack.core.domain.usecase.RetryPendingSyncUseCase
 import com.mascill.keutrack.feature.transaction.presentation.model.HistoryAuthorOption
@@ -50,7 +50,7 @@ class TransactionHistoryViewModel @Inject constructor(
     private val familyRepository: FamilyRepository,
     private val getTransactions: GetTransactionsUseCase,
     private val getPeriodTotals: GetPeriodTotalsUseCase,
-    private val getCategories: GetCategoriesUseCase,
+    private val observeCategoryLookup: ObserveCategoryLookupUseCase,
     private val getWalletSummary: GetWalletSummaryUseCase,
     private val retryPendingSync: RetryPendingSyncUseCase,
     private val deleteTransaction: DeleteTransactionUseCase,
@@ -173,7 +173,7 @@ class TransactionHistoryViewModel @Inject constructor(
                 ->
                 Triple(user?.uid, rangeError, notice)
             },
-            getCategories(),
+            observeCategoryLookup(),
             getWalletSummary(),
             combine(periodContext, isDeleting, authorContext) { context, deleting, author ->
                 Triple(context, deleting, author)

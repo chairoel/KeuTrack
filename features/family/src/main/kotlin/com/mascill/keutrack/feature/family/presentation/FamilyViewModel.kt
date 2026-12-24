@@ -9,6 +9,7 @@ import com.mascill.keutrack.core.common.utils.PeriodBounds
 import com.mascill.keutrack.core.common.utils.PeriodLabels
 import com.mascill.keutrack.core.designsystem.format.MAX_AMOUNT_RUPIAH
 import com.mascill.keutrack.core.domain.model.Budget
+import com.mascill.keutrack.core.domain.model.DefaultCategories
 import com.mascill.keutrack.core.domain.model.FamilyGroup
 import com.mascill.keutrack.core.domain.model.PeriodPreferences
 import com.mascill.keutrack.core.domain.model.Transaction
@@ -18,10 +19,10 @@ import com.mascill.keutrack.core.domain.repository.UserRepository
 import com.mascill.keutrack.core.domain.usecase.CreateFamilyGroupUseCase
 import com.mascill.keutrack.core.domain.usecase.DeleteFamilyBudgetUseCase
 import com.mascill.keutrack.core.domain.usecase.GetBudgetProgressUseCase
-import com.mascill.keutrack.core.domain.usecase.GetCategoriesUseCase
 import com.mascill.keutrack.core.domain.usecase.GetTransactionsUseCase
 import com.mascill.keutrack.core.domain.usecase.GetWalletSummaryUseCase
 import com.mascill.keutrack.core.domain.usecase.JoinFamilyGroupUseCase
+import com.mascill.keutrack.core.domain.usecase.ObserveCategoryLookupUseCase
 import com.mascill.keutrack.core.domain.usecase.ObservePeriodPreferencesUseCase
 import com.mascill.keutrack.core.domain.usecase.SyncFamilyDataUseCase
 import com.mascill.keutrack.core.domain.usecase.UpsertFamilyBudgetUseCase
@@ -57,7 +58,7 @@ class FamilyViewModel @Inject constructor(
     getWalletSummary: GetWalletSummaryUseCase,
     private val getTransactions: GetTransactionsUseCase,
     getBudgetProgress: GetBudgetProgressUseCase,
-    getCategories: GetCategoriesUseCase,
+    observeCategoryLookup: ObserveCategoryLookupUseCase,
     private val createFamilyGroup: CreateFamilyGroupUseCase,
     private val joinFamilyGroup: JoinFamilyGroupUseCase,
     private val syncFamilyData: SyncFamilyDataUseCase,
@@ -133,7 +134,7 @@ class FamilyViewModel @Inject constructor(
                     priorMonthTxs = priorTxs,
                 )
             },
-            combine(budgetsFlow, getCategories(), selectionFlow) { budgets, categories, selection ->
+            combine(budgetsFlow, observeCategoryLookup(), selectionFlow) { budgets, categories, selection ->
                 Triple(budgets, categories, selection)
             },
         ) { party, extra ->
@@ -228,7 +229,7 @@ class FamilyViewModel @Inject constructor(
     }
 
     fun onBudgetRowClick(categoryId: String) {
-        if (!uiState.value.canEditBudgets || categoryId.isBlank()) return
+        if (!uiState.value.canEditBudgets || categoryId !in DefaultCategories.keys) return
         val existing = existingBudget(categoryId)
         _budgetEditor.update { editor ->
             editor.copy(

@@ -111,7 +111,7 @@ fun FamilySharedBudgetsCard(
                 budgetRows.forEach { row ->
                     FamilyBudgetRow(
                         row = row,
-                        onClick = if (canEdit) {
+                        onClick = if (canEdit && row.canSetTarget) {
                             { onRowClick(row.categoryId) }
                         } else {
                             null
