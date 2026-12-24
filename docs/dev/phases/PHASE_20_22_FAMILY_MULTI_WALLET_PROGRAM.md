@@ -39,7 +39,11 @@ Jangan mulai 21 sebelum 20. Jangan mulai 22 sebelum 21 (`defaultKey`). Total kas
 
 ## Yang tidak berubah
 
-Auth, splash, kartu personal Home, Family month stepper, Family Breakdown donut, Shared Budgets chrome, Family History Log, Saving Together, Settings kartu Connected Wallet (hanya isi daftar), New Entry nominal/keypad/tanggal/catatan, history personal, swipe/ACL transaksi.
+Auth, splash, kartu personal Home, Family month stepper, Family Breakdown donut, Shared Budgets chrome, Family History Log, Saving Together, Settings kartu Connected Wallet (hanya isi daftar), New Entry nominal/keypad/tanggal/catatan, swipe/ACL transaksi.
+
+## Yang berubah tipis
+
+Chip history memakai nama wallet. Wallet arsip tertulis `Arsip`.
 
 ---
 

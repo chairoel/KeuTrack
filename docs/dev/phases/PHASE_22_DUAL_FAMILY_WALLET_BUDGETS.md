@@ -468,7 +468,7 @@ Branch: `feat/dual-family-wallet-budgets`
 | 7 | Hapus tx Anak Makanan | Kedua spent turun |
 | 8 | Buka Family di akun B | Limit sama |
 | 9 | B tap Atur | Tidak bisa tulis |
-| 10 | Arsip wallet Anak | Spent aktif tidak termasuk tx Anak baru; history tetap |
+| 10 | Arsip wallet Anak | Spent aktif tidak termasuk tx Anak baru; history tetap; chip Riwayat `Arsip` |
 
 **Hasil QA 2026-12-24 (owner emulator-5556 Keutrack Test1, anggota emulator-5554 Keutrack Test2):**
 
@@ -481,7 +481,7 @@ Branch: `feat/dual-family-wallet-budgets`
 7. Hapus tx Liburan 20rb → keluarga 912.000 dan wallet 459.000.
 8. Anggota melihat limit keluarga 912.000 / 2.000.000 dan limit wallet yang sama.
 9. Anggota tidak melihat Atur / Atur budget wallet; tap baris tidak membuka sheet tulis.
-10. Wallet `QA Anak 22` dibuat, tx Makanan 40rb menaikkan spent keluarga, lalu diarsip. Daftar aktif menyembunyikan wallet itu, spent Makanan turun 40rb, History Log tetap menampilkan `QA22 Anak Makanan`. Picker New Entry tidak menawarkan wallet arsip. Anggota pull hasil yang sama.
+10. Wallet `QA Anak 22` dibuat, tx Makanan 40rb menaikkan spent keluarga, lalu diarsip. Daftar aktif menyembunyikan wallet itu, spent Makanan turun 40rb, History Log tetap menampilkan `QA22 Anak Makanan`. Riwayat Keluarga menampilkan baris itu dengan chip `Arsip`. Picker New Entry tidak menawarkan wallet arsip. Anggota pull hasil yang sama.
 
 ---
 
