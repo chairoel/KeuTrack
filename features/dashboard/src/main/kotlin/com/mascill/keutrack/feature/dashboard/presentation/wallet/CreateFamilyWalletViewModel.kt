@@ -23,7 +23,12 @@ class CreateFamilyWalletViewModel @Inject constructor(
     val uiState: StateFlow<CreateFamilyWalletUIState> = _uiState.asStateFlow()
 
     fun onNameChanged(value: String) {
-        _uiState.update { it.copy(nameInput = value, errorMessage = null) }
+        _uiState.update {
+            it.copy(
+                nameInput = value.take(CreateFamilyWalletUseCase.MAX_NAME_LENGTH),
+                errorMessage = null,
+            )
+        }
     }
 
     fun onSave() {

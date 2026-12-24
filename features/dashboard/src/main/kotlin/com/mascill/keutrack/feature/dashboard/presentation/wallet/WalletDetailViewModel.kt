@@ -156,7 +156,12 @@ class WalletDetailViewModel @Inject constructor(
     }
 
     fun onRenameInputChanged(value: String) {
-        editor.update { it.copy(renameInput = value, renameError = null) }
+        editor.update {
+            it.copy(
+                renameInput = value.take(RenameFamilyWalletUseCase.MAX_NAME_LENGTH),
+                renameError = null,
+            )
+        }
     }
 
     fun onDismissRename() {

@@ -55,7 +55,7 @@ class CreateFamilyWalletUseCase @Inject constructor(
         }
     }
 
-    private companion object {
+    companion object {
         const val MIN_NAME_LENGTH = 2
         const val MAX_NAME_LENGTH = 40
     }
