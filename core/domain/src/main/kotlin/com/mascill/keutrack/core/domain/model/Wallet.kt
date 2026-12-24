@@ -14,4 +14,7 @@ data class Wallet(
     val color: String? = null,
     val syncStatus: SyncStatus = SyncStatus.SYNCED,
     val createdAt: Instant = Instant.now(),
-)
+    val archivedAt: Instant? = null,
+) {
+    val isArchived: Boolean get() = archivedAt != null
+}

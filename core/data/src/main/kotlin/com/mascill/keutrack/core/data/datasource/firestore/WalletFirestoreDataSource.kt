@@ -2,7 +2,6 @@ package com.mascill.keutrack.core.data.datasource.firestore
 
 import com.google.firebase.Timestamp
 import com.google.firebase.firestore.FirebaseFirestore
-import com.google.firebase.firestore.SetOptions
 import com.mascill.keutrack.core.domain.model.SyncStatus
 import com.mascill.keutrack.core.domain.model.Wallet
 import com.mascill.keutrack.core.domain.model.WalletType
@@ -36,9 +35,16 @@ class WalletFirestoreDataSource @Inject constructor(
                 FIELD_ICON to wallet.icon,
                 FIELD_COLOR to wallet.color,
                 FIELD_CREATED_AT to Timestamp(Date.from(wallet.createdAt)),
+                FIELD_ARCHIVED_AT to wallet.archivedAt?.let { Timestamp(Date.from(it)) },
             )
         if (snapshot.exists()) {
-            ref.set(metadata, SetOptions.merge()).await()
+            // Family-owner rules allow only name/archivedAt. Creator rename/archive
+            // uses the same fields; identity and balance stay untouched.
+            val updates = mutableMapOf<String, Any>(
+                FIELD_NAME to wallet.name,
+            )
+            wallet.archivedAt?.let { updates[FIELD_ARCHIVED_AT] = Timestamp(Date.from(it)) }
+            ref.update(updates).await()
         } else {
             ref.set(metadata + (FIELD_BALANCE to 0L)).await()
         }
@@ -67,7 +73,7 @@ class WalletFirestoreDataSource @Inject constructor(
     }
 
     /**
-     * Pull wallets shared for a family (canonical family wallet expected: 0–1 docs).
+     * Pull wallets shared for a family (all family wallets, including archived).
      */
     suspend fun getByFamilyId(familyId: String): List<Wallet> {
         val snapshot =
@@ -89,6 +95,7 @@ class WalletFirestoreDataSource @Inject constructor(
         val createdAt =
             (data[FIELD_CREATED_AT] as? Timestamp)?.toDate()?.toInstant()
                 ?: Instant.EPOCH
+        val archivedAt = (data[FIELD_ARCHIVED_AT] as? Timestamp)?.toDate()?.toInstant()
         return Wallet(
             id = (data[FIELD_ID] as? String) ?: id,
             ownerId = (data[FIELD_OWNER_ID] as? String).orEmpty(),
@@ -101,6 +108,7 @@ class WalletFirestoreDataSource @Inject constructor(
             color = data[FIELD_COLOR] as? String,
             syncStatus = SyncStatus.SYNCED,
             createdAt = createdAt,
+            archivedAt = archivedAt,
         )
     }
 
@@ -116,5 +124,6 @@ class WalletFirestoreDataSource @Inject constructor(
         const val FIELD_ICON = "icon"
         const val FIELD_COLOR = "color"
         const val FIELD_CREATED_AT = "createdAt"
+        const val FIELD_ARCHIVED_AT = "archivedAt"
     }
 }

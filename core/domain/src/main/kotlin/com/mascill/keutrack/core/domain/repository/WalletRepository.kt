@@ -12,6 +12,8 @@ interface WalletRepository {
 
     fun observeWalletById(walletId: String): Flow<Wallet?>
 
+    suspend fun getWalletById(walletId: String): Wallet?
+
     suspend fun getPersonalWallet(): Wallet?
 
     suspend fun createWallet(wallet: Wallet)

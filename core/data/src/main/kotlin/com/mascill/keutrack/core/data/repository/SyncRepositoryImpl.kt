@@ -193,20 +193,6 @@ class SyncRepositoryImpl @Inject constructor(
                 }
             }
 
-            // Keep one canonical wallet locally (oldest FAMILY). Drop extras even if remote
-            // still has split-brain W_B from an earlier join race — new writes should target W_A.
-            if (remoteWallets.isNotEmpty()) {
-                val familyTyped =
-                    remoteWallets.filter { it.type == WalletType.FAMILY }.ifEmpty { remoteWallets }
-                val canonicalId =
-                    familyTyped.minByOrNull { it.createdAt }?.id
-                if (canonicalId != null) {
-                    walletLocal.getByFamilyId(familyId)
-                        .filter { it.id != canonicalId }
-                        .forEach { extra -> walletLocal.delete(extra.id) }
-                }
-            }
-
             hydrateFamilyBudgets(familyId)
         } catch (e: CancellationException) {
             throw e
