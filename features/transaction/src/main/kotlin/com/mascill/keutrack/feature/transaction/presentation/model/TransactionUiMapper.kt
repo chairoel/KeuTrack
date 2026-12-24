@@ -20,7 +20,6 @@ import com.mascill.keutrack.core.domain.model.DefaultCategories
 import com.mascill.keutrack.core.domain.model.Transaction
 import com.mascill.keutrack.core.domain.model.TransactionType
 import com.mascill.keutrack.core.domain.model.Wallet
-import com.mascill.keutrack.core.domain.model.WalletType
 import com.mascill.keutrack.core.domain.usecase.WalletSummary
 import java.time.Instant
 import java.time.LocalDate
@@ -132,6 +131,7 @@ internal object TransactionUiMapper {
         categoriesById: Map<String, Category>,
         walletsById: Map<String, Wallet>,
         currentUserId: String? = null,
+        archivedFamilyWalletIds: Set<String> = emptySet(),
     ): List<TransactionRowUi> =
         transactions.map { tx ->
             val category = categoriesById[tx.categoryId]
@@ -147,10 +147,11 @@ internal object TransactionUiMapper {
                 amountLabel = CurrencyFormat.formatIdr(tx.amount),
                 isExpense = tx.type == TransactionType.EXPENSE,
                 walletLabel =
-                    when (wallet?.type) {
-                        WalletType.FAMILY -> LABEL_FAMILY
-                        else -> LABEL_PERSONAL
-                    },
+                    walletChipLabel(
+                        walletId = tx.walletId,
+                        wallet = wallet,
+                        archivedFamilyWalletIds = archivedFamilyWalletIds,
+                    ),
                 categoryIcon = iconKeyToCategoryIcon(category?.icon),
                 syncStatus = tx.syncStatus,
                 canEdit = canEdit,
@@ -159,10 +160,22 @@ internal object TransactionUiMapper {
         }
 
     fun mapWallets(summary: WalletSummary): Map<String, Wallet> {
-        val map = mutableMapOf<String, Wallet>()
-        summary.personalWallet?.let { map[it.id] = it }
-        summary.familyWallets.forEach { map[it.id] = it }
-        return map
+        val personal =
+            summary.personalWallets.ifEmpty {
+                listOfNotNull(summary.personalWallet)
+            }
+        return (personal + summary.familyWallets).associateBy { it.id }
+    }
+
+    private fun walletChipLabel(
+        walletId: String,
+        wallet: Wallet?,
+        archivedFamilyWalletIds: Set<String>,
+    ): String {
+        if (walletId in archivedFamilyWalletIds || wallet?.isArchived == true) {
+            return LABEL_ARCHIVED
+        }
+        return wallet?.name?.trim()?.takeIf { it.isNotEmpty() } ?: LABEL_WALLET_FALLBACK
     }
 
     /**
@@ -241,6 +254,8 @@ internal object TransactionUiMapper {
 
     private const val LABEL_PERSONAL = "Personal"
     private const val LABEL_FAMILY = "Family"
+    private const val LABEL_ARCHIVED = "Arsip"
+    private const val LABEL_WALLET_FALLBACK = "Dompet"
     private const val LABEL_OTHER_CATEGORY = "Lainnya"
     private const val LABEL_TODAY = "Today"
     private const val LABEL_YESTERDAY = "Yesterday"

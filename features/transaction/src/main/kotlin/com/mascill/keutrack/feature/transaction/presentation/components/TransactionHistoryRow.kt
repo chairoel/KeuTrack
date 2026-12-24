@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.Icon
@@ -42,6 +43,7 @@ private const val TXN_SUBTITLE_PT = 2
 private const val TXN_WALLET_CHIP_PT = 4
 private const val TXN_CHIP_PH = 8
 private const val TXN_CHIP_PV = 2
+private const val TXN_CHIP_MAX_WIDTH = 160
 private const val TXN_CHIP_BG_ALPHA = 0.7f
 private const val TXN_EXPENSE_PREFIX = "- "
 private const val TXN_INCOME_PREFIX = "+ "
@@ -155,9 +157,12 @@ fun TransactionHistoryRow(
                     text = row.walletLabel,
                     style = typography.bodyRegular10,
                     color = semantic.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                     modifier =
                         Modifier
                             .padding(top = TXN_WALLET_CHIP_PT.dp)
+                            .widthIn(max = TXN_CHIP_MAX_WIDTH.dp)
                             .clip(RoundedCornerShape(shapes.radiusMd))
                             .background(
                                 semantic.surfaceContainerHighest.copy(
@@ -236,7 +241,7 @@ private fun TransactionHistoryRowPreview() {
                     timeLabel = "12:45 PM",
                     amountLabel = "IDR 125.000",
                     isExpense = true,
-                    walletLabel = "Personal",
+                    walletLabel = "Dompet Utama",
                     categoryIcon = TransactionCategoryIcon.Restaurant,
                     syncStatus = SyncStatus.PENDING,
                 ),

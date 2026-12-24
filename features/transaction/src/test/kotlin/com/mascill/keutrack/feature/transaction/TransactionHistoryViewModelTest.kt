@@ -134,6 +134,7 @@ class TransactionHistoryViewModelTest {
                     ),
                 familyId = "fam-1",
                 familyOnly = true,
+                familyWallets = listOf(familyWallet(id = "w-fam", name = "Liburan")),
             )
             val vm = createViewModel(familyOnly = true)
 
@@ -143,6 +144,41 @@ class TransactionHistoryViewModelTest {
                 val state = awaitItem()
                 assertThat(state.items.first().canEdit).isFalse()
                 assertThat(state.items.first().authorLabel).isEqualTo("Budi")
+                assertThat(state.items.first().walletLabel).isEqualTo("Liburan")
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `archived family wallet row is labeled Arsip`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            stub(
+                transactions =
+                    listOf(
+                        Transaction(
+                            id = "tx-arsip",
+                            walletId = "w-arsip",
+                            userId = "u",
+                            familyId = "fam-1",
+                            type = TransactionType.EXPENSE,
+                            amount = 40_000L,
+                            categoryId = "c",
+                            note = "QA22 Anak Makanan",
+                            date = Instant.parse("2026-12-24T00:00:00Z"),
+                            addedByName = "Irul",
+                        ),
+                    ),
+                familyId = "fam-1",
+                familyOnly = true,
+                archivedFamilyWalletIds = setOf("w-arsip"),
+            )
+            val vm = createViewModel(familyOnly = true)
+
+            vm.uiState.test {
+                skipItems(1)
+                advanceUntilIdle()
+                val state = awaitItem()
+                assertThat(state.items.first().walletLabel).isEqualTo("Arsip")
                 cancelAndIgnoreRemainingEvents()
             }
         }
@@ -864,6 +900,8 @@ class TransactionHistoryViewModelTest {
         personalWalletId: String? = null,
         periodTotals: PeriodTotals = PeriodTotals(),
         family: FamilyGroup? = null,
+        familyWallets: List<Wallet> = emptyList(),
+        archivedFamilyWalletIds: Set<String> = emptySet(),
     ) {
         every { userRepository.getCurrentUser() } returns flowOf(
             User("u", "Irul", "a@b.c", null, familyId = familyId),
@@ -882,9 +920,10 @@ class TransactionHistoryViewModelTest {
         every { getWalletSummary() } returns flowOf(
             WalletSummary(
                 personalWallet = personalWalletId?.let { personalWallet(it) },
-                familyWallets = emptyList(),
+                familyWallets = familyWallets,
                 totalPersonalBalance = 0L,
                 totalFamilyBalance = 0L,
+                archivedFamilyWalletIds = archivedFamilyWalletIds,
             ),
         )
         every { observePeriodPreferences() } returns flowOf(PeriodPreferences())
@@ -932,8 +971,17 @@ class TransactionHistoryViewModelTest {
     private fun personalWallet(id: String) = Wallet(
         id = id,
         ownerId = "u",
-        name = "Personal",
+        name = "Dompet Utama",
         type = WalletType.PERSONAL,
         balance = 0L,
+    )
+
+    private fun familyWallet(
+        id: String,
+        name: String,
+    ) = personalWallet(id).copy(
+        familyId = "fam-1",
+        name = name,
+        type = WalletType.FAMILY,
     )
 }

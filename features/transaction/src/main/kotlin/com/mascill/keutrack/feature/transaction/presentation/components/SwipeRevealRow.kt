@@ -348,7 +348,7 @@ private fun previewSwipeRevealRow(canEdit: Boolean = true): TransactionRowUi =
         timeLabel = "12:45 PM",
         amountLabel = "IDR 125.000",
         isExpense = true,
-        walletLabel = if (canEdit) "Personal" else "Family",
+        walletLabel = if (canEdit) "Dompet Utama" else "Liburan",
         categoryIcon = TransactionCategoryIcon.Restaurant,
         syncStatus = SyncStatus.PENDING,
         canEdit = canEdit,

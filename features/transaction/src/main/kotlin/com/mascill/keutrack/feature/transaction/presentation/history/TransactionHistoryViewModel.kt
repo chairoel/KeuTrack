@@ -193,6 +193,7 @@ class TransactionHistoryViewModel @Inject constructor(
                         categoriesById = categoriesById,
                         walletsById = walletsById,
                         currentUserId = currentUserId,
+                        archivedFamilyWalletIds = walletSummary.archivedFamilyWalletIds,
                     ),
                 errorMessage = notice,
                 scope = scope,
