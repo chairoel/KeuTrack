@@ -42,6 +42,8 @@ import com.mascill.keutrack.core.designsystem.component.KeuTrackTopBar
 import com.mascill.keutrack.core.designsystem.component.snackbar.KeuTrackInlineSnackbar
 import com.mascill.keutrack.core.designsystem.model.KeuTrackButtonStyle
 import com.mascill.keutrack.core.designsystem.theme.KeuTrackTheme
+import com.mascill.keutrack.feature.dashboard.presentation.components.WalletHistoryChip
+import com.mascill.keutrack.feature.dashboard.presentation.components.WalletSummaryCardKind
 
 private const val DETAIL_TOP_BAR_PH = 8
 private const val DETAIL_CONTENT_PH = 20
@@ -66,6 +68,7 @@ fun WalletDetailScreen(
     onBack: () -> Unit,
     onRenameClick: () -> Unit = {},
     onArchiveClick: () -> Unit = {},
+    onHistoryClick: () -> Unit = {},
     onManageCategoriesClick: () -> Unit = {},
     onAdjustWalletBudgetClick: () -> Unit = {},
     onWalletBudgetRowClick: (String) -> Unit = {},
@@ -146,11 +149,23 @@ fun WalletDetailScreen(
                     ) {
                         KeuTrackCard(modifier = Modifier.fillMaxWidth()) {
                             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Text(
-                                    text = DETAIL_BALANCE_LABEL,
-                                    style = KeuTrackTheme.typography.bodyRegular14,
-                                    color = KeuTrackTheme.textColors.body,
-                                )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(
+                                        text = DETAIL_BALANCE_LABEL,
+                                        style = KeuTrackTheme.typography.bodyRegular14,
+                                        color = KeuTrackTheme.textColors.body,
+                                    )
+                                    if (uiState.walletId.isNotBlank()) {
+                                        WalletHistoryChip(
+                                            kind = WalletSummaryCardKind.Family,
+                                            onClick = onHistoryClick,
+                                        )
+                                    }
+                                }
                                 Text(
                                     text = uiState.balanceLabel,
                                     style = KeuTrackTheme.typography.headingBold30,
@@ -379,6 +394,7 @@ private fun WalletDetailScreenPreview() {
             uiState =
                 WalletDetailUIState(
                     isLoading = false,
+                    walletId = "w-anak",
                     name = "Anak",
                     balanceLabel = "Rp 1.080.000",
                     typeLabel = "Family",
@@ -420,6 +436,7 @@ private fun WalletDetailScreenDarkPreview() {
             uiState =
                 WalletDetailUIState(
                     isLoading = false,
+                    walletId = "w-anak",
                     name = "Anak",
                     balanceLabel = "Rp 1.080.000",
                     typeLabel = "Family",

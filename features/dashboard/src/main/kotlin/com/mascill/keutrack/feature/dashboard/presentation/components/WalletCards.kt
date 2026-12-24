@@ -328,7 +328,7 @@ private fun WalletVisibilityToggle(
 }
 
 @Composable
-private fun WalletHistoryChip(
+internal fun WalletHistoryChip(
     kind: WalletSummaryCardKind,
     onClick: () -> Unit,
 ) {

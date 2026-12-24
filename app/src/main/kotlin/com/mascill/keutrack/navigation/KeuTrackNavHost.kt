@@ -138,6 +138,9 @@ fun KeuTrackNavHost(
             onManageCategories = { walletId ->
                 navController.navigateToManageCategories(walletId)
             },
+            onHistoryClick = { walletId ->
+                navController.navigateToTransactionHistory(walletId = walletId)
+            },
         )
 
         transactionGraph(

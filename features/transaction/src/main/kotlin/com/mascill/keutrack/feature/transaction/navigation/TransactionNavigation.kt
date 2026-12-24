@@ -16,6 +16,7 @@ data class TransactionRoute(val transactionId: String? = null)
 data class TransactionHistoryRoute(
     val familyOnly: Boolean = false,
     val personalOnly: Boolean = false,
+    val walletId: String? = null,
 )
 
 object TransactionDeepLinks {
@@ -33,11 +34,13 @@ fun NavController.navigateToTransaction(
 fun NavController.navigateToTransactionHistory(
     familyOnly: Boolean = false,
     personalOnly: Boolean = false,
+    walletId: String? = null,
     navOptions: NavOptions? = null,
 ) = navigate(
     route = TransactionHistoryRoute(
         familyOnly = familyOnly,
         personalOnly = personalOnly,
+        walletId = walletId,
     ),
     navOptions = navOptions,
 )

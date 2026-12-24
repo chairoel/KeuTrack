@@ -14,6 +14,7 @@ import com.mascill.keutrack.core.domain.model.Wallet
 import com.mascill.keutrack.core.domain.model.WalletType
 import com.mascill.keutrack.core.domain.repository.FamilyRepository
 import com.mascill.keutrack.core.domain.repository.UserRepository
+import com.mascill.keutrack.core.domain.repository.WalletRepository
 import com.mascill.keutrack.core.domain.usecase.DeleteTransactionUseCase
 import com.mascill.keutrack.core.domain.usecase.ObserveCategoryLookupUseCase
 import com.mascill.keutrack.core.domain.usecase.GetPeriodTotalsUseCase
@@ -51,6 +52,7 @@ class TransactionHistoryViewModelTest {
 
     private val userRepository = mockk<UserRepository>()
     private val familyRepository = mockk<FamilyRepository>()
+    private val walletRepository = mockk<WalletRepository>()
     private val getTransactions = mockk<GetTransactionsUseCase>()
     private val getPeriodTotals = mockk<GetPeriodTotalsUseCase>()
     private val observeCategoryLookup = mockk<ObserveCategoryLookupUseCase>()
@@ -411,6 +413,95 @@ class TransactionHistoryViewModelTest {
 
             verify(exactly = 0) { getTransactions(any()) }
             verify(exactly = 0) { getPeriodTotals(any()) }
+        }
+
+    @Test
+    fun `wallet scope loads transactions for that wallet`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            stub(
+                transactions =
+                    listOf(
+                        Transaction(
+                            id = "tx-w",
+                            walletId = "w-anak",
+                            userId = "u",
+                            familyId = "fam-1",
+                            type = TransactionType.EXPENSE,
+                            amount = 15_000L,
+                            categoryId = "c",
+                            note = "Jajan",
+                            date = Instant.parse("2026-08-01T00:00:00Z"),
+                            addedByName = "Irul",
+                        ),
+                    ),
+                familyId = "fam-1",
+                family = familyGroup(),
+                familyWallets = listOf(familyWallet(id = "w-anak", name = "Anak")),
+                scopedWallet = familyWallet(id = "w-anak", name = "Anak"),
+            )
+            val vm = createViewModel(walletId = "w-anak")
+
+            vm.uiState.test {
+                skipItems(1)
+                advanceUntilIdle()
+                val state = awaitItem()
+                assertThat(state.scope).isEqualTo(HistoryScope.Wallet)
+                assertThat(state.walletName).isEqualTo("Anak")
+                assertThat(state.items).hasSize(1)
+                assertThat(state.items.first().title).isEqualTo("Jajan")
+                assertThat(state.authorOptions).isNotEmpty()
+                cancelAndIgnoreRemainingEvents()
+            }
+
+            verify {
+                getTransactions(
+                    match { params ->
+                        params.walletId == "w-anak" &&
+                            params.familyId == null &&
+                            params.limit == 200
+                    },
+                )
+            }
+            verify {
+                getPeriodTotals(
+                    match { params ->
+                        params.walletId == "w-anak" && params.familyId == null
+                    },
+                )
+            }
+        }
+
+    @Test
+    fun `personal wallet scope has no author chips`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            stub(
+                emptyList(),
+                familyId = "fam-1",
+                family = familyGroup(),
+                personalWalletId = "w-p",
+                scopedWallet = personalWallet("w-p"),
+            )
+            val vm = createViewModel(walletId = "w-p")
+
+            vm.uiState.test {
+                skipItems(1)
+                advanceUntilIdle()
+                val state = awaitItem()
+                assertThat(state.scope).isEqualTo(HistoryScope.Wallet)
+                assertThat(state.walletName).isEqualTo("Dompet Utama")
+                assertThat(state.authorOptions).isEmpty()
+                cancelAndIgnoreRemainingEvents()
+            }
+
+            verify {
+                getTransactions(
+                    match { params ->
+                        params.walletId == "w-p" &&
+                            params.userId == null &&
+                            params.limit == 50
+                    },
+                )
+            }
         }
 
     @Test
@@ -902,6 +993,7 @@ class TransactionHistoryViewModelTest {
         family: FamilyGroup? = null,
         familyWallets: List<Wallet> = emptyList(),
         archivedFamilyWalletIds: Set<String> = emptySet(),
+        scopedWallet: Wallet? = null,
     ) {
         every { userRepository.getCurrentUser() } returns flowOf(
             User("u", "Irul", "a@b.c", null, familyId = familyId),
@@ -928,22 +1020,27 @@ class TransactionHistoryViewModelTest {
         )
         every { observePeriodPreferences() } returns flowOf(PeriodPreferences())
         every { familyRepository.observeCurrentFamily() } returns flowOf(family)
+        every { walletRepository.observeWalletById(any()) } returns flowOf(scopedWallet)
         coEvery { deleteTransaction(any()) } returns TransactionWriteResult.Success
     }
 
     private fun createViewModel(
         familyOnly: Boolean = false,
         personalOnly: Boolean = false,
+        walletId: String? = null,
         extraState: Map<String, Any> = emptyMap(),
     ) = TransactionHistoryViewModel(
         savedStateHandle = SavedStateHandle(
-            mapOf(
-                "familyOnly" to familyOnly,
-                "personalOnly" to personalOnly,
-            ) + extraState,
+            buildMap {
+                put("familyOnly", familyOnly)
+                put("personalOnly", personalOnly)
+                if (!walletId.isNullOrBlank()) put("walletId", walletId)
+                putAll(extraState)
+            },
         ),
         userRepository = userRepository,
         familyRepository = familyRepository,
+        walletRepository = walletRepository,
         getTransactions = getTransactions,
         getPeriodTotals = getPeriodTotals,
         observeCategoryLookup = observeCategoryLookup,

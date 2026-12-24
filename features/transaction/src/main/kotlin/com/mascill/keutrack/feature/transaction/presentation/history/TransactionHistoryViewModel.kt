@@ -8,8 +8,11 @@ import com.mascill.keutrack.core.common.utils.PeriodBounds
 import com.mascill.keutrack.core.domain.model.FamilyGroup
 import com.mascill.keutrack.core.domain.model.PeriodTotals
 import com.mascill.keutrack.core.domain.model.TransactionWriteResult
+import com.mascill.keutrack.core.domain.model.Wallet
+import com.mascill.keutrack.core.domain.model.WalletType
 import com.mascill.keutrack.core.domain.repository.FamilyRepository
 import com.mascill.keutrack.core.domain.repository.UserRepository
+import com.mascill.keutrack.core.domain.repository.WalletRepository
 import com.mascill.keutrack.core.domain.usecase.DeleteTransactionUseCase
 import com.mascill.keutrack.core.domain.usecase.GetPeriodTotalsUseCase
 import com.mascill.keutrack.core.domain.usecase.GetTransactionsUseCase
@@ -48,6 +51,7 @@ class TransactionHistoryViewModel @Inject constructor(
     private val savedStateHandle: SavedStateHandle,
     private val userRepository: UserRepository,
     private val familyRepository: FamilyRepository,
+    private val walletRepository: WalletRepository,
     private val getTransactions: GetTransactionsUseCase,
     private val getPeriodTotals: GetPeriodTotalsUseCase,
     private val observeCategoryLookup: ObserveCategoryLookupUseCase,
@@ -58,6 +62,7 @@ class TransactionHistoryViewModel @Inject constructor(
     private val dispatcher: CommonDispatcher,
 ) : ViewModel() {
 
+    private val scopedWalletId = readWalletId(savedStateHandle)
     private val scope = readHistoryScope(savedStateHandle)
     private val period = MutableStateFlow(readPeriod(savedStateHandle))
     private val selectedUserId = MutableStateFlow(readAuthor(savedStateHandle))
@@ -67,13 +72,20 @@ class TransactionHistoryViewModel @Inject constructor(
     private val cycleStartDay = observePeriodPreferences().map { it.cycleStartDay }
     private val periodContext =
         combine(period, cycleStartDay) { selection, startDay -> selection to startDay }
+    private val walletFlow =
+        if (scope == HistoryScope.Wallet && scopedWalletId.isNotBlank()) {
+            walletRepository.observeWalletById(scopedWalletId)
+        } else {
+            flowOf(null)
+        }
     private val authorContext =
         combine(
             userRepository.getCurrentUser(),
             familyRepository.observeCurrentFamily(),
             selectedUserId,
-        ) { user, family, selected ->
-            val options = buildAuthorOptions(scope, family, user?.uid)
+            walletFlow,
+        ) { user, family, selected, wallet ->
+            val options = buildAuthorOptions(scope, family, user?.uid, wallet)
             val effective = effectiveAuthorId(selected, options)
             if (selected != effective) {
                 persistAuthor(effective)
@@ -97,6 +109,7 @@ class TransactionHistoryViewModel @Inject constructor(
                         period = selection,
                         cycleStartDay = startDay,
                         canQuery = !familyId.isNullOrBlank(),
+                        familyLimit = true,
                     )
                 }
             }
@@ -110,6 +123,21 @@ class TransactionHistoryViewModel @Inject constructor(
                         period = selection,
                         cycleStartDay = startDay,
                         canQuery = !walletId.isNullOrBlank(),
+                    )
+                }
+            }
+
+            HistoryScope.Wallet -> {
+                combine(walletFlow, periodContext, authorContext) { wallet, context, author ->
+                    val (selection, startDay) = context
+                    val isFamily = wallet?.type == WalletType.FAMILY
+                    HistoryQuery(
+                        walletId = scopedWalletId,
+                        userId = if (isFamily) author.userId else null,
+                        period = selection,
+                        cycleStartDay = startDay,
+                        canQuery = scopedWalletId.isNotBlank(),
+                        familyLimit = isFamily,
                     )
                 }
             }
@@ -139,6 +167,7 @@ class TransactionHistoryViewModel @Inject constructor(
                         walletId = query.walletId,
                         familyId = query.familyId,
                         userId = query.userId,
+                        familyLimit = query.familyLimit,
                     ),
                 )
             }
@@ -174,13 +203,14 @@ class TransactionHistoryViewModel @Inject constructor(
                 Triple(user?.uid, rangeError, notice)
             },
             observeCategoryLookup(),
-            getWalletSummary(),
+            combine(getWalletSummary(), walletFlow) { summary, wallet -> summary to wallet },
             combine(periodContext, isDeleting, authorContext) { context, deleting, author ->
                 Triple(context, deleting, author)
             },
-        ) { listAndTotals, userContext, categories, walletSummary, periodDeletingAuthor ->
+        ) { listAndTotals, userContext, categories, walletContext, periodDeletingAuthor ->
             val (transactions, totals) = listAndTotals
             val (currentUserId, rangeError, notice) = userContext
+            val (walletSummary, scopedWallet) = walletContext
             val (context, deleting, author) = periodDeletingAuthor
             val (selection, startDay) = context
             val categoriesById = categories.associateBy { it.id }
@@ -215,6 +245,7 @@ class TransactionHistoryViewModel @Inject constructor(
                 authorUserId = author.userId,
                 authorOptions = author.options,
                 hasActiveAuthorFilter = author.userId != null,
+                walletName = scopedWallet?.name.orEmpty(),
             )
         }.catch { e ->
             emit(
@@ -344,6 +375,7 @@ class TransactionHistoryViewModel @Inject constructor(
         walletId: String? = null,
         familyId: String? = null,
         userId: String? = null,
+        familyLimit: Boolean = false,
     ): GetTransactionsUseCase.Params {
         val range = instantRange(period, cycleStartDay)
         return GetTransactionsUseCase.Params(
@@ -351,7 +383,7 @@ class TransactionHistoryViewModel @Inject constructor(
             familyId = familyId,
             startDate = range?.start,
             endDate = range?.endInclusive,
-            limit = if (scope == HistoryScope.Family) FAMILY_HISTORY_LIMIT else HISTORY_LIMIT,
+            limit = if (familyLimit) FAMILY_HISTORY_LIMIT else HISTORY_LIMIT,
             userId = userId,
         )
     }
@@ -399,6 +431,7 @@ class TransactionHistoryViewModel @Inject constructor(
         val period: HistoryPeriod,
         val cycleStartDay: Int,
         val canQuery: Boolean,
+        val familyLimit: Boolean = false,
     )
 
     private data class AuthorContext(
@@ -409,6 +442,7 @@ class TransactionHistoryViewModel @Inject constructor(
     private companion object {
         const val ARG_FAMILY_ONLY = "familyOnly"
         const val ARG_PERSONAL_ONLY = "personalOnly"
+        const val ARG_WALLET_ID = "walletId"
         const val KEY_PERIOD_PRESET = "periodPreset"
         const val KEY_CUSTOM_FROM = "customFromEpochDay"
         const val KEY_CUSTOM_TO = "customToEpochDay"
@@ -427,10 +461,14 @@ class TransactionHistoryViewModel @Inject constructor(
 
         fun readHistoryScope(savedStateHandle: SavedStateHandle): HistoryScope =
             when {
+                readWalletId(savedStateHandle).isNotBlank() -> HistoryScope.Wallet
                 readFlag(savedStateHandle, ARG_FAMILY_ONLY) -> HistoryScope.Family
                 readFlag(savedStateHandle, ARG_PERSONAL_ONLY) -> HistoryScope.Personal
                 else -> HistoryScope.All
             }
+
+        fun readWalletId(handle: SavedStateHandle): String =
+            handle.get<String>(ARG_WALLET_ID)?.trim().orEmpty()
 
         fun readFlag(savedStateHandle: SavedStateHandle, key: String): Boolean =
             when (val value = savedStateHandle.get<Any>(key)) {
@@ -478,8 +516,17 @@ class TransactionHistoryViewModel @Inject constructor(
             scope: HistoryScope,
             family: FamilyGroup?,
             currentUid: String?,
+            wallet: Wallet? = null,
         ): List<HistoryAuthorOption> {
-            if (scope == HistoryScope.Personal || family == null) return emptyList()
+            val allowAuthorFilter =
+                when (scope) {
+                    HistoryScope.Personal -> false
+                    HistoryScope.Wallet -> wallet?.type == WalletType.FAMILY
+                    HistoryScope.All,
+                    HistoryScope.Family,
+                    -> true
+                }
+            if (!allowAuthorFilter || family == null) return emptyList()
             val otherIds =
                 family.memberIds
                     .distinct()

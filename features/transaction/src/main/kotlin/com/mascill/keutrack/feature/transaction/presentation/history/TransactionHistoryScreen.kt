@@ -54,6 +54,7 @@ import java.time.LocalDate
 private const val HISTORY_TITLE = "Riwayat"
 private const val HISTORY_PERSONAL_TITLE = "Riwayat Personal"
 private const val HISTORY_FAMILY_TITLE = "Riwayat Keluarga"
+private const val HISTORY_WALLET_TITLE_PREFIX = "Riwayat "
 private const val HISTORY_EMPTY_TITLE = "Belum ada transaksi"
 private const val HISTORY_EMPTY_BODY = "Catat pemasukan atau pengeluaran pertamamu."
 private const val HISTORY_PERSONAL_EMPTY_TITLE = "Belum ada transaksi personal"
@@ -62,6 +63,9 @@ private const val HISTORY_PERSONAL_EMPTY_BODY =
 private const val HISTORY_FAMILY_EMPTY_TITLE = "Belum ada transaksi keluarga"
 private const val HISTORY_FAMILY_EMPTY_BODY =
     "Belum ada transaksi di dompet keluarga. Gunakan tombol di bawah untuk menambah transaksi bersama."
+private const val HISTORY_WALLET_EMPTY_TITLE = "Belum ada transaksi di wallet ini"
+private const val HISTORY_WALLET_EMPTY_BODY =
+    "Belum ada transaksi di wallet ini. Gunakan tombol di bawah untuk menambah transaksi."
 private const val HISTORY_FILTERED_EMPTY_TITLE = "Tidak ada transaksi di periode ini"
 private const val HISTORY_FILTERED_EMPTY_BODY = "Coba ubah filter tanggal."
 private const val HISTORY_FILTERED_EMPTY_CTA = "Ubah ke Semua"
@@ -132,7 +136,7 @@ fun TransactionHistoryScreen(
                     elevation = HISTORY_TOP_BAR_ELEVATION.dp,
                 ) {
                     KeuTrackTopBar(
-                        title = historyTitle(uiState.scope),
+                        title = historyTitle(uiState),
                         modifier =
                             Modifier
                                 .fillMaxWidth()
@@ -530,11 +534,14 @@ private fun TransactionHistoryEmptyAuthorPreview() {
     }
 }
 
-private fun historyTitle(scope: HistoryScope): String =
-    when (scope) {
+private fun historyTitle(uiState: HistoryUIState): String =
+    when (uiState.scope) {
         HistoryScope.All -> HISTORY_TITLE
         HistoryScope.Personal -> HISTORY_PERSONAL_TITLE
         HistoryScope.Family -> HISTORY_FAMILY_TITLE
+        HistoryScope.Wallet ->
+            uiState.walletName.takeIf { it.isNotBlank() }?.let { HISTORY_WALLET_TITLE_PREFIX + it }
+                ?: HISTORY_TITLE
     }
 
 private fun historyEmptyTitle(scope: HistoryScope): String =
@@ -542,6 +549,7 @@ private fun historyEmptyTitle(scope: HistoryScope): String =
         HistoryScope.All -> HISTORY_EMPTY_TITLE
         HistoryScope.Personal -> HISTORY_PERSONAL_EMPTY_TITLE
         HistoryScope.Family -> HISTORY_FAMILY_EMPTY_TITLE
+        HistoryScope.Wallet -> HISTORY_WALLET_EMPTY_TITLE
     }
 
 private fun historyEmptyBody(scope: HistoryScope): String =
@@ -549,6 +557,7 @@ private fun historyEmptyBody(scope: HistoryScope): String =
         HistoryScope.All -> HISTORY_EMPTY_BODY
         HistoryScope.Personal -> HISTORY_PERSONAL_EMPTY_BODY
         HistoryScope.Family -> HISTORY_FAMILY_EMPTY_BODY
+        HistoryScope.Wallet -> HISTORY_WALLET_EMPTY_BODY
     }
 
 private fun previewAuthorOptions(): List<HistoryAuthorOption> =

@@ -6,6 +6,7 @@ enum class HistoryScope {
     All,
     Personal,
     Family,
+    Wallet,
 }
 
 data class HistoryUIState(
@@ -25,6 +26,7 @@ data class HistoryUIState(
     val authorUserId: String? = null,
     val authorOptions: List<HistoryAuthorOption> = emptyList(),
     val hasActiveAuthorFilter: Boolean = false,
+    val walletName: String = "",
 ) {
     val selectedAuthorLabel: String
         get() = authorOptions.firstOrNull { it.userId == authorUserId }?.label.orEmpty()
