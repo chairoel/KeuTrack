@@ -146,7 +146,7 @@ User ingin beberapa wallet keluarga yang sudah dikelompokkan, semuanya shared. W
 | P6 | Restore | Tidak di Android | Admin web nanti |
 | P7 | Wallet pertama | Create family tetap mint 1 wallet | Jangan pecah join 6c |
 | P8 | Nama wallet pertama | Tetap `Dompet {nama keluarga}` | Jangan ubah create/join copy |
-| P9 | Nama wallet tambahan | User isi, 2–40 karakter | Sama validasi nama family |
+| P9 | Nama wallet tambahan | User isi, 2–40 karakter setelah trim; form cap + hitungan `n/40` | Sama validasi nama family |
 | P10 | Home expand | Default tertutup; daftar aktif | D11 |
 | P11 | Recent Home | Dihapus | D12 |
 | P12 | Donut Family | Tetap per anggota, lintas wallet **aktif** | D13 |
@@ -448,7 +448,8 @@ Join: `hasFamilyWallet` true jika ≥1 family wallet ter-hydrate. Retry existing
 
 ```
 validasi user.familyId
-validasi nama 2–40
+validasi nama 2–40 setelah trim
+form create/rename cap 40 + hitungan n/40
 create Wallet(
   ownerId = uid,
   familyId = user.familyId,

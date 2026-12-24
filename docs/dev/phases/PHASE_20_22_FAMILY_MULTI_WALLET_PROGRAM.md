@@ -43,7 +43,7 @@ Auth, splash, kartu personal Home, Family month stepper, Family Breakdown donut,
 
 ## Yang berubah tipis
 
-Chip history memakai nama wallet. Wallet arsip tertulis `Arsip`.
+Chip history memakai nama wallet. Wallet arsip tertulis `Arsip`. Form nama wallet berhenti di 40 karakter dan menampilkan hitungan `n/40`.
 
 ---
 

@@ -170,13 +170,14 @@ Donut tetap **per anggota**, menjumlahkan expense semua wallet keluarga **aktif*
 │ Tambah wallet keluarga      │
 │ [ Liburan                 ] │
 │ Langsung terlihat semua     │
-│ anggota. Kategori default   │
-│ terisi otomatis.            │
+│ anggota.            7/40    │
+│ Kategori default terisi     │
+│ otomatis.                   │
 │ [ Simpan wallet ]           │
 └─────────────────────────────┘
 ```
 
-Anggota dan owner boleh menyimpan.
+Anggota dan owner boleh menyimpan. Nama di-trim saat simpan. Form berhenti di 40 karakter dan menampilkan hitungan `n/40`. Rename memakai batas yang sama.
 
 ### 5.5 Detail wallet keluarga
 
@@ -449,7 +450,8 @@ Label komponen lama (`PERSONAL WALLET`, `Available Shared`, `Family Breakdown`, 
 | Wallet arsip dipilih dari history lama | Detail read-only; tidak muncul di picker; chip baris `Arsip` |
 | Wallet history tidak ketemu / nama kosong | Chip `Dompet` |
 | Ganti wallet di New Entry | Kategori yang tidak ada di wallet baru di-reset |
-| Nama wallet kosong | Tolak, sama pola validasi family name |
+| Nama wallet kosong / < 2 setelah trim | Tolak, sama pola validasi family name |
+| Nama wallet > 40 | Form tidak menerima ketikan lebih; simpan tetap menolak jika lolos |
 | Anggota C rename wallet B | Ditolak |
 | Offline buat wallet | Room PENDING, sync kemudian; anggota lain melihat setelah pull |
 
