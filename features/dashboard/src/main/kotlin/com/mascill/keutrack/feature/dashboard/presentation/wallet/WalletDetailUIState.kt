@@ -14,6 +14,12 @@ data class WalletDetailUIState(
     /** Active categories of this wallet. */
     val categories: List<CategoryItemUi> = emptyList(),
     val canManageCategories: Boolean = false,
+    val budgetRows: List<WalletBudgetRowUi> = emptyList(),
+    val budgetCategories: List<WalletBudgetCategoryOption> = emptyList(),
+    val canEditWalletBudgets: Boolean = false,
+    val budgetMonthLabel: String = "",
+    val budgetSheet: WalletBudgetSheetState? = null,
+    val isBudgetSaving: Boolean = false,
     val showRenameDialog: Boolean = false,
     val showArchiveDialog: Boolean = false,
     val renameInput: String = "",

@@ -2,13 +2,17 @@ package com.mascill.keutrack.feature.dashboard.presentation.wallet
 
 import android.content.res.Configuration
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -26,11 +30,14 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.core.graphics.toColorInt
 import com.mascill.keutrack.core.designsystem.component.KeuTrackButton
 import com.mascill.keutrack.core.designsystem.component.KeuTrackCard
 import com.mascill.keutrack.core.designsystem.component.KeuTrackCategoryChip
+import com.mascill.keutrack.core.designsystem.component.KeuTrackProgressBar
 import com.mascill.keutrack.core.designsystem.component.KeuTrackTopBar
 import com.mascill.keutrack.core.designsystem.component.snackbar.KeuTrackInlineSnackbar
 import com.mascill.keutrack.core.designsystem.model.KeuTrackButtonStyle
@@ -48,6 +55,10 @@ private const val DETAIL_ERROR_DISMISS = "Tutup"
 private const val DETAIL_CATEGORIES_TITLE = "Kategori wallet"
 private const val DETAIL_MANAGE_CATEGORIES = "Kelola kategori"
 private const val DETAIL_CHIP_WIDTH = 72
+private const val DETAIL_BUDGET_TITLE = "Budget wallet"
+private const val DETAIL_BUDGET_ADJUST = "Atur budget wallet"
+private const val DETAIL_BUDGET_EMPTY = "Belum ada target di wallet ini."
+private const val DETAIL_BUDGET_SPENT_CAP = " / "
 
 @Composable
 fun WalletDetailScreen(
@@ -56,6 +67,8 @@ fun WalletDetailScreen(
     onRenameClick: () -> Unit = {},
     onArchiveClick: () -> Unit = {},
     onManageCategoriesClick: () -> Unit = {},
+    onAdjustWalletBudgetClick: () -> Unit = {},
+    onWalletBudgetRowClick: (String) -> Unit = {},
     onDismissError: () -> Unit = {},
 ) {
     val pageBg = KeuTrackTheme.contentColors.pageColor
@@ -168,6 +181,15 @@ fun WalletDetailScreen(
                             )
                         }
 
+                        if (uiState.isFamilyWallet) {
+                            WalletBudgetSection(
+                                rows = uiState.budgetRows,
+                                canEdit = uiState.canEditWalletBudgets,
+                                onAdjustClick = onAdjustWalletBudgetClick,
+                                onRowClick = onWalletBudgetRowClick,
+                            )
+                        }
+
                         if (uiState.canManage) {
                             KeuTrackButton(
                                 text = DETAIL_RENAME,
@@ -237,6 +259,118 @@ private fun WalletCategoriesSection(
     }
 }
 
+@Composable
+private fun WalletBudgetSection(
+    rows: List<WalletBudgetRowUi>,
+    canEdit: Boolean,
+    onAdjustClick: () -> Unit,
+    onRowClick: (String) -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text(
+                text = DETAIL_BUDGET_TITLE,
+                style = KeuTrackTheme.typography.headingBold20,
+                color = KeuTrackTheme.textColors.title,
+            )
+        }
+        if (rows.isEmpty()) {
+            Text(
+                text = DETAIL_BUDGET_EMPTY,
+                style = KeuTrackTheme.typography.bodyRegular14,
+                color = KeuTrackTheme.textColors.body,
+            )
+        } else {
+            rows.forEach { row ->
+                WalletBudgetRow(
+                    row = row,
+                    onClick = if (canEdit) {
+                        { onRowClick(row.categoryId) }
+                    } else {
+                        null
+                    },
+                )
+            }
+        }
+        if (canEdit) {
+            KeuTrackButton(
+                text = DETAIL_BUDGET_ADJUST,
+                onClick = onAdjustClick,
+                style = KeuTrackButtonStyle.Secondary,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+    }
+}
+
+@Composable
+private fun WalletBudgetRow(
+    row: WalletBudgetRowUi,
+    onClick: (() -> Unit)?,
+) {
+    val semantic = KeuTrackTheme.semanticColors
+    val success = KeuTrackTheme.successColors
+    val warning = KeuTrackTheme.warningColors
+    val footnoteColor =
+        when (row.tone) {
+            WalletBudgetBarTone.Success -> success.s500
+            WalletBudgetBarTone.Watch,
+            WalletBudgetBarTone.Critical,
+            -> warning.w700
+            WalletBudgetBarTone.Error -> semantic.error
+            WalletBudgetBarTone.Neutral -> semantic.onSurfaceVariant
+        }
+
+    Column(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text(
+                text = row.title,
+                style = KeuTrackTheme.typography.bodyBold16,
+                color = KeuTrackTheme.textColors.title,
+            )
+            Text(
+                text = row.spentLabel + DETAIL_BUDGET_SPENT_CAP + row.capLabel,
+                style = KeuTrackTheme.typography.bodyRegular12,
+                color = semantic.onSurfaceVariant,
+            )
+        }
+        KeuTrackProgressBar(
+            progress = row.progress,
+            isOverLimit = row.hasLimit && row.tone == WalletBudgetBarTone.Error && row.progress >= 1f,
+            tone = row.tone.toProgressTone(),
+            fillColor = if (row.hasLimit) null else parseBudgetColor(row.barColorHex),
+        )
+        row.footnote?.let { note ->
+            Text(
+                text = note,
+                style = KeuTrackTheme.typography.bodyBold10,
+                color = footnoteColor,
+            )
+        }
+        Spacer(modifier = Modifier.height(4.dp))
+    }
+}
+
+private fun parseBudgetColor(hex: String): Color =
+    try {
+        val normalized = if (hex.startsWith("#")) hex else "#$hex"
+        Color(normalized.toColorInt())
+    } catch (_: IllegalArgumentException) {
+        Color.Unspecified
+    }
+
 @Preview(showBackground = true, name = "Wallet detail")
 @Composable
 private fun WalletDetailScreenPreview() {
@@ -253,6 +387,21 @@ private fun WalletDetailScreenPreview() {
                     canManage = true,
                     categories = previewCategories,
                     canManageCategories = true,
+                    canEditWalletBudgets = true,
+                    budgetRows =
+                        listOf(
+                            WalletBudgetRowUi(
+                                categoryId = "w-anak_cat_makanan",
+                                title = "Makanan",
+                                spentLabel = "Rp 120.000",
+                                capLabel = "Rp 300.000",
+                                progress = 0.4f,
+                                footnote = "On track — sisa Rp 180.000",
+                                tone = WalletBudgetBarTone.Success,
+                                hasLimit = true,
+                                barColorHex = "#FF7043",
+                            ),
+                        ),
                 ),
             onBack = {},
         )

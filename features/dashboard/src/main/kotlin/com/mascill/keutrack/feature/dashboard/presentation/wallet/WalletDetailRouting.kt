@@ -27,6 +27,8 @@ fun WalletDetailRouting(
         onRenameClick = viewModel::onRenameClick,
         onArchiveClick = viewModel::onArchiveClick,
         onManageCategoriesClick = { onManageCategories(uiState.walletId) },
+        onAdjustWalletBudgetClick = viewModel::onAdjustWalletBudgetClick,
+        onWalletBudgetRowClick = viewModel::onWalletBudgetRowClick,
         onDismissError = viewModel::dismissError,
     )
 
@@ -47,6 +49,21 @@ fun WalletDetailRouting(
             isBusy = uiState.isSaving,
             onDismiss = viewModel::onDismissArchive,
             onConfirm = viewModel::onConfirmArchive,
+        )
+    }
+
+    uiState.budgetSheet?.let { sheet ->
+        WalletBudgetTargetSheet(
+            walletName = uiState.name,
+            sheet = sheet,
+            monthLabel = uiState.budgetMonthLabel,
+            categories = uiState.budgetCategories,
+            isSaving = uiState.isBudgetSaving,
+            onCategorySelected = viewModel::onBudgetCategorySelected,
+            onLimitChanged = viewModel::onBudgetLimitChanged,
+            onSave = viewModel::onSaveWalletBudget,
+            onDelete = viewModel::onDeleteWalletBudget,
+            onDismiss = viewModel::onDismissBudgetSheet,
         )
     }
 }
