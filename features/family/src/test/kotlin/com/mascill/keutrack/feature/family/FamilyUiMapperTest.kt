@@ -531,8 +531,6 @@ class FamilyUiMapperTest {
         assertThat(state.monthlyTotalExpense).isEqualTo(200_000L)
         assertThat(state.spendSegments).hasSize(1)
         assertThat(state.spendSegments.first().label).isEqualTo("Siti")
-        assertThat(state.historyRows).hasSize(1)
-        assertThat(state.historyRows.first().addedByLabel).isEqualTo("Siti")
         assertThat(state.showInsightCard).isTrue()
         assertThat(state.canEditBudgets).isFalse()
         assertThat(state.canSelectNextMonth).isTrue()

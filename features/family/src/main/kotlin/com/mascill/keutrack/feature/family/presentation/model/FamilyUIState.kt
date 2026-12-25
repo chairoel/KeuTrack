@@ -15,7 +15,6 @@ data class FamilyUIState(
     val monthlyTotalExpense: Long = 0L,
     val spendSegments: List<FamilySpendSegment> = emptyList(),
     val budgetRows: List<FamilyBudgetRowUi> = emptyList(),
-    val historyRows: List<FamilyHistoryRowUi> = emptyList(),
     val insightTitle: String = "",
     val insightBody: String = "",
     val insightCtaLabel: String = "",

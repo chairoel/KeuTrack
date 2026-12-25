@@ -27,7 +27,6 @@ internal object FamilyUiMapper {
 
     internal const val MONTH_LOOK_BACK_LIMIT = 24L
     private const val TOP_SPEND_SEGMENTS = 5
-    private const val HISTORY_LIMIT = 5
     private const val BUDGET_SUCCESS_MAX = 0.60f
     private const val BUDGET_WATCH_MAX = 0.75f
     private const val BUDGET_RED_AFTER = 0.90f
@@ -93,11 +92,6 @@ internal object FamilyUiMapper {
                             familyId = user?.familyId,
                         ),
                     transactions = insightTxs,
-                    categoriesById = categoriesById,
-                ),
-            historyRows =
-                toHistoryRows(
-                    transactions = currentMonthTxs.take(HISTORY_LIMIT),
                     categoriesById = categoriesById,
                 ),
             insightTitle = insight?.title.orEmpty(),
@@ -224,23 +218,6 @@ internal object FamilyUiMapper {
             .sortedByDescending { it.progress }
     }
 
-    fun toHistoryRows(
-        transactions: List<Transaction>,
-        categoriesById: Map<String, Category>,
-    ): List<FamilyHistoryRowUi> =
-        transactions.map { tx ->
-            val category = categoriesById[tx.categoryId]
-            val categoryName = category?.name ?: "Lainnya"
-            val title = tx.note?.takeIf { it.isNotBlank() } ?: categoryName
-            FamilyHistoryRowUi(
-                title = title,
-                subtitle = categoryName,
-                amountLabel = CurrencyFormat.formatIdr(tx.amount),
-                categoryIcon = iconKeyToHistoryIcon(category?.icon),
-                addedByLabel = tx.addedByName.ifBlank { DEFAULT_ADDED_BY },
-            )
-        }
-
     fun canEditBudgets(
         user: User?,
         hasFamilyWallet: Boolean,
@@ -299,20 +276,6 @@ internal object FamilyUiMapper {
             ctaLabel = INSIGHT_CTA,
         )
     }
-
-    fun iconKeyToHistoryIcon(iconKey: String?): FamilyHistoryCategoryIcon =
-        when (iconKey) {
-            "Restaurant" -> FamilyHistoryCategoryIcon.Restaurant
-            "DirectionsCar" -> FamilyHistoryCategoryIcon.Transport
-            "Receipt", "ReceiptLong", "ElectricBolt" -> FamilyHistoryCategoryIcon.Utilities
-            "Payments" -> FamilyHistoryCategoryIcon.Payout
-            "School" -> FamilyHistoryCategoryIcon.School
-            "Movie" -> FamilyHistoryCategoryIcon.Entertainment
-            "LocalHospital" -> FamilyHistoryCategoryIcon.Health
-            "ShoppingCart" -> FamilyHistoryCategoryIcon.Shopping
-            "TrendingUp" -> FamilyHistoryCategoryIcon.Investment
-            else -> FamilyHistoryCategoryIcon.Other
-        }
 
     private fun List<Transaction>.expenseTotal(): Long =
         filter { it.type == TransactionType.EXPENSE }.sumOf { it.amount }

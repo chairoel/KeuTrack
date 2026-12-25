@@ -1,45 +1,6 @@
 package com.mascill.keutrack.feature.family.presentation.model
 
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.TrendingUp
-import androidx.compose.material.icons.filled.DirectionsCar
-import androidx.compose.material.icons.filled.LocalHospital
-import androidx.compose.material.icons.filled.MoreHoriz
-import androidx.compose.material.icons.filled.Movie
-import androidx.compose.material.icons.filled.Payments
-import androidx.compose.material.icons.filled.ReceiptLong
-import androidx.compose.material.icons.filled.Restaurant
-import androidx.compose.material.icons.filled.School
-import androidx.compose.material.icons.filled.ShoppingCart
-import androidx.compose.ui.graphics.vector.ImageVector
 import com.mascill.keutrack.core.designsystem.model.KeuTrackProgressTone
-
-enum class FamilyHistoryCategoryIcon {
-    Restaurant,
-    Transport,
-    Payout,
-    Utilities,
-    School,
-    Entertainment,
-    Health,
-    Shopping,
-    Investment,
-    Other,
-}
-
-fun FamilyHistoryCategoryIcon.toImageVector(): ImageVector =
-    when (this) {
-        FamilyHistoryCategoryIcon.Restaurant -> Icons.Filled.Restaurant
-        FamilyHistoryCategoryIcon.Transport -> Icons.Filled.DirectionsCar
-        FamilyHistoryCategoryIcon.Payout -> Icons.Filled.Payments
-        FamilyHistoryCategoryIcon.Utilities -> Icons.Filled.ReceiptLong
-        FamilyHistoryCategoryIcon.School -> Icons.Filled.School
-        FamilyHistoryCategoryIcon.Entertainment -> Icons.Filled.Movie
-        FamilyHistoryCategoryIcon.Health -> Icons.Filled.LocalHospital
-        FamilyHistoryCategoryIcon.Shopping -> Icons.Filled.ShoppingCart
-        FamilyHistoryCategoryIcon.Investment -> Icons.AutoMirrored.Filled.TrendingUp
-        FamilyHistoryCategoryIcon.Other -> Icons.Filled.MoreHoriz
-    }
 
 enum class FamilyBudgetBarTone {
     Success,
@@ -80,20 +41,11 @@ data class FamilyBudgetRowUi(
     val canSetTarget: Boolean = true,
 )
 
-data class FamilyHistoryRowUi(
-    val title: String,
-    val subtitle: String,
-    val amountLabel: String,
-    val categoryIcon: FamilyHistoryCategoryIcon,
-    val addedByLabel: String,
-)
-
 /** Preview-only mock content — not used as a runtime data source. */
 data class FamilyInsightsMockContent(
     val monthlyTotalExpense: Long,
     val spendSegments: List<FamilySpendSegment>,
     val budgetRows: List<FamilyBudgetRowUi>,
-    val historyRows: List<FamilyHistoryRowUi>,
     val insightTitle: String,
     val insightBody: String,
     val insightCtaLabel: String,
@@ -156,30 +108,6 @@ val DefaultFamilyInsightsMockContent =
                     barColorHex = "#EC407A",
                 ),
             ),
-        historyRows =
-            listOf(
-                FamilyHistoryRowUi(
-                    title = "Monthly Groceries",
-                    subtitle = "Belanja",
-                    amountLabel = "Rp 245.800",
-                    categoryIcon = FamilyHistoryCategoryIcon.Shopping,
-                    addedByLabel = "Siti",
-                ),
-                FamilyHistoryRowUi(
-                    title = "Electricity Bill",
-                    subtitle = "Tagihan",
-                    amountLabel = "Rp 112.000",
-                    categoryIcon = FamilyHistoryCategoryIcon.Utilities,
-                    addedByLabel = "Budi",
-                ),
-                FamilyHistoryRowUi(
-                    title = "Tuition Fees",
-                    subtitle = "Pendidikan",
-                    amountLabel = "Rp 850.000",
-                    categoryIcon = FamilyHistoryCategoryIcon.School,
-                    addedByLabel = "Siti",
-                ),
-            ),
         insightTitle = "Saving Together",
         insightBody =
             "Pengeluaran keluarga turun 12% dibanding bulan lalu. " +
@@ -199,7 +127,6 @@ fun FamilyInsightsMockContent.toPreviewUiState(): FamilyUIState =
         monthlyTotalExpense = monthlyTotalExpense,
         spendSegments = spendSegments,
         budgetRows = budgetRows,
-        historyRows = historyRows,
         insightTitle = insightTitle,
         insightBody = insightBody,
         insightCtaLabel = insightCtaLabel,

@@ -167,7 +167,6 @@ private fun HomeNavHost(
         )
         familyGraph(
             onAddTransaction = onAddTransaction,
-            onViewAllTransactions = onViewAllFamilyHistory,
             onWalletClick = onWalletClick,
             onAddFamilyWallet = onAddFamilyWallet,
         )
