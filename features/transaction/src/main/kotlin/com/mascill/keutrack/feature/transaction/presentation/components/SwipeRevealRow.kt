@@ -353,4 +353,5 @@ private fun previewSwipeRevealRow(canEdit: Boolean = true): TransactionRowUi =
         syncStatus = SyncStatus.PENDING,
         canEdit = canEdit,
         authorLabel = if (canEdit) null else "Budi",
+        authorName = if (canEdit) "Sari" else "Budi",
     )

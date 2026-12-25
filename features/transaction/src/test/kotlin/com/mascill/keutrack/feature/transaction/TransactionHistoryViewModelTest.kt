@@ -449,6 +449,7 @@ class TransactionHistoryViewModelTest {
                 assertThat(state.walletName).isEqualTo("Anak")
                 assertThat(state.items).hasSize(1)
                 assertThat(state.items.first().title).isEqualTo("Jajan")
+                assertThat(state.items.first().authorName).isEqualTo("Irul")
                 assertThat(state.authorOptions).isNotEmpty()
                 cancelAndIgnoreRemainingEvents()
             }

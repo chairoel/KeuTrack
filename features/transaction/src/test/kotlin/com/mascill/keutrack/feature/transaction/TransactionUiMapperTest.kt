@@ -64,6 +64,20 @@ class TransactionUiMapperTest {
     }
 
     @Test
+    fun `author name is kept for own transactions`() {
+        val rows =
+            TransactionUiMapper.toTransactionRows(
+                transactions = listOf(tx(walletId = "w-p")),
+                categoriesById = emptyMap(),
+                walletsById = emptyMap(),
+                currentUserId = "u",
+            )
+
+        assertThat(rows.single().authorName).isEqualTo("Irul")
+        assertThat(rows.single().authorLabel).isNull()
+    }
+
+    @Test
     fun `mapWallets includes every personal wallet`() {
         val first = personalWallet(id = "w-p1", name = "Dompet Utama")
         val second = personalWallet(id = "w-p2", name = "Dompet Cadangan")

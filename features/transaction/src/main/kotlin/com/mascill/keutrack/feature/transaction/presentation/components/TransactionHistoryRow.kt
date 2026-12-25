@@ -41,6 +41,7 @@ private const val TXN_ICON_SIZE = 22
 private const val TXN_MIDDLE_PH = 12
 private const val TXN_SUBTITLE_PT = 2
 private const val TXN_WALLET_CHIP_PT = 4
+private const val TXN_AUTHOR_PT = 2
 private const val TXN_CHIP_PH = 8
 private const val TXN_CHIP_PV = 2
 private const val TXN_CHIP_MAX_WIDTH = 160
@@ -48,7 +49,6 @@ private const val TXN_CHIP_BG_ALPHA = 0.7f
 private const val TXN_EXPENSE_PREFIX = "- "
 private const val TXN_INCOME_PREFIX = "+ "
 private const val TXN_SUBTITLE_SEPARATOR = " • "
-private const val TXN_AUTHOR_PREFIX = "oleh "
 private const val TXN_SYNC_BADGE = 16
 private const val TXN_SYNC_ICON = 11
 private const val TXN_LOCAL_CD = "Belum tersinkron ke cloud"
@@ -59,6 +59,8 @@ fun TransactionHistoryRow(
     row: TransactionRowUi,
     modifier: Modifier = Modifier,
     shape: Shape? = null,
+    chipLabel: String = row.walletLabel,
+    authorBelowDate: String = row.authorName,
 ) {
     val semantic = KeuTrackTheme.semanticColors
     val shapes = KeuTrackTheme.shapeTokens
@@ -87,7 +89,7 @@ fun TransactionHistoryRow(
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
+            verticalAlignment = Alignment.Top,
         ) {
             Box(
                 modifier =
@@ -131,11 +133,6 @@ fun TransactionHistoryRow(
                             append(row.categoryLabel)
                             append(TXN_SUBTITLE_SEPARATOR)
                             append(row.timeLabel)
-                            row.authorLabel?.let { author ->
-                                append(TXN_SUBTITLE_SEPARATOR)
-                                append(TXN_AUTHOR_PREFIX)
-                                append(author)
-                            }
                         },
                     style = typography.bodyRegular12,
                     color = textColors.body,
@@ -143,6 +140,16 @@ fun TransactionHistoryRow(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(top = TXN_SUBTITLE_PT.dp),
                 )
+                if (authorBelowDate.isNotBlank()) {
+                    Text(
+                        text = authorBelowDate,
+                        style = typography.bodyRegular10,
+                        color = semantic.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(top = TXN_AUTHOR_PT.dp),
+                    )
+                }
             }
 
             Column(horizontalAlignment = Alignment.End) {
@@ -153,27 +160,29 @@ fun TransactionHistoryRow(
                     textAlign = TextAlign.End,
                     maxLines = 1,
                 )
-                Text(
-                    text = row.walletLabel,
-                    style = typography.bodyRegular10,
-                    color = semantic.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier =
-                        Modifier
-                            .padding(top = TXN_WALLET_CHIP_PT.dp)
-                            .widthIn(max = TXN_CHIP_MAX_WIDTH.dp)
-                            .clip(RoundedCornerShape(shapes.radiusMd))
-                            .background(
-                                semantic.surfaceContainerHighest.copy(
-                                    alpha = TXN_CHIP_BG_ALPHA,
+                if (chipLabel.isNotBlank()) {
+                    Text(
+                        text = chipLabel,
+                        style = typography.bodyRegular10,
+                        color = semantic.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier =
+                            Modifier
+                                .padding(top = TXN_WALLET_CHIP_PT.dp)
+                                .widthIn(max = TXN_CHIP_MAX_WIDTH.dp)
+                                .clip(RoundedCornerShape(shapes.radiusMd))
+                                .background(
+                                    semantic.surfaceContainerHighest.copy(
+                                        alpha = TXN_CHIP_BG_ALPHA,
+                                    ),
+                                )
+                                .padding(
+                                    horizontal = TXN_CHIP_PH.dp,
+                                    vertical = TXN_CHIP_PV.dp,
                                 ),
-                            )
-                            .padding(
-                                horizontal = TXN_CHIP_PH.dp,
-                                vertical = TXN_CHIP_PV.dp,
-                            ),
-                )
+                    )
+                }
             }
         }
     }
@@ -244,6 +253,7 @@ private fun TransactionHistoryRowPreview() {
                     walletLabel = "Dompet Utama",
                     categoryIcon = TransactionCategoryIcon.Restaurant,
                     syncStatus = SyncStatus.PENDING,
+                    authorName = "Sari",
                 ),
         )
     }

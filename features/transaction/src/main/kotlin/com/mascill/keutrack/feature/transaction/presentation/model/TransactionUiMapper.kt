@@ -156,6 +156,7 @@ internal object TransactionUiMapper {
                 syncStatus = tx.syncStatus,
                 canEdit = canEdit,
                 authorLabel = tx.addedByName.takeIf { it.isNotBlank() && !canEdit },
+                authorName = tx.addedByName.trim(),
             )
         }
 

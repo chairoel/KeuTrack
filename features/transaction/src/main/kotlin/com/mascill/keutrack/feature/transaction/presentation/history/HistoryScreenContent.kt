@@ -43,6 +43,7 @@ import com.mascill.keutrack.feature.transaction.presentation.components.SwipeRev
 import com.mascill.keutrack.feature.transaction.presentation.components.TransactionHistoryRow
 import com.mascill.keutrack.feature.transaction.presentation.model.HistoryAuthorOption
 import com.mascill.keutrack.feature.transaction.presentation.model.HistoryPeriodPreset
+import com.mascill.keutrack.feature.transaction.presentation.model.HistoryScope
 import com.mascill.keutrack.feature.transaction.presentation.model.HistoryUIState
 import com.mascill.keutrack.feature.transaction.presentation.model.TransactionCategoryIcon
 import com.mascill.keutrack.feature.transaction.presentation.model.TransactionRowUi
@@ -91,6 +92,8 @@ internal fun HistoryScreenContent(
     var revealedId by remember { mutableStateOf<String?>(null) }
     var pendingDeleteId by remember { mutableStateOf<String?>(null) }
     val visibleItemIds = remember(uiState.items) { uiState.items.map { it.id } }
+    val isWalletHistory = uiState.scope == HistoryScope.Wallet
+    val isPersonalHistory = uiState.scope == HistoryScope.Personal
 
     LaunchedEffect(visibleItemIds) {
         if (revealedId != null && revealedId !in visibleItemIds) {
@@ -252,6 +255,18 @@ internal fun HistoryScreenContent(
                                     TransactionHistoryRow(
                                         row = row,
                                         shape = contentShape,
+                                        chipLabel =
+                                            when {
+                                                isPersonalHistory -> ""
+                                                isWalletHistory -> row.authorName
+                                                else -> row.walletLabel
+                                            },
+                                        authorBelowDate =
+                                            if (isWalletHistory || isPersonalHistory) {
+                                                ""
+                                            } else {
+                                                row.authorName
+                                            },
                                     )
                                 }
                             }
@@ -434,6 +449,7 @@ internal fun previewHistoryItems(): List<TransactionRowUi> =
             walletLabel = "Dompet Utama",
             categoryIcon = TransactionCategoryIcon.Restaurant,
             syncStatus = SyncStatus.PENDING,
+            authorName = "Sari",
         ),
         TransactionRowUi(
             id = "2",
@@ -444,6 +460,7 @@ internal fun previewHistoryItems(): List<TransactionRowUi> =
             isExpense = false,
             walletLabel = "Dompet Utama",
             categoryIcon = TransactionCategoryIcon.Payout,
+            authorName = "Sari",
         ),
         TransactionRowUi(
             id = "3",
@@ -456,5 +473,6 @@ internal fun previewHistoryItems(): List<TransactionRowUi> =
             categoryIcon = TransactionCategoryIcon.Shopping,
             canEdit = false,
             authorLabel = "Budi",
+            authorName = "Budi",
         ),
     )

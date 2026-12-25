@@ -39,6 +39,7 @@ data class TransactionRowUi(
     val syncStatus: SyncStatus = SyncStatus.SYNCED,
     val canEdit: Boolean = true,
     val authorLabel: String? = null,
+    val authorName: String = "",
 )
 
 fun TransactionCategoryIcon.toImageVector(): ImageVector =
