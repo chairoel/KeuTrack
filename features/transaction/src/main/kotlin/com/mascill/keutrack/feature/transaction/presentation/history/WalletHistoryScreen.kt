@@ -28,6 +28,8 @@ fun WalletHistoryScreen(
     onClearPeriodFilter: () -> Unit = {},
     onAuthorSelected: (String?) -> Unit = {},
     onClearAuthorFilter: () -> Unit = {},
+    onCategorySelected: (String?) -> Unit = {},
+    onClearCategoryFilter: () -> Unit = {},
 ) {
     HistoryScreenContent(
         uiState = uiState,
@@ -46,6 +48,8 @@ fun WalletHistoryScreen(
         onClearPeriodFilter = onClearPeriodFilter,
         onAuthorSelected = onAuthorSelected,
         onClearAuthorFilter = onClearAuthorFilter,
+        onCategorySelected = onCategorySelected,
+        onClearCategoryFilter = onClearCategoryFilter,
     )
 }
 
@@ -63,6 +67,7 @@ private fun WalletHistoryScreenPreview() {
                     incomeTotal = 5_500_000L,
                     expenseTotal = 125_000L,
                     authorOptions = previewAuthorOptions(),
+                    categoryOptions = previewCategoryOptions(),
                 ),
             onBack = {},
             onAddTransaction = {},
@@ -88,6 +93,7 @@ private fun WalletHistoryScreenDarkPreview() {
                     incomeTotal = 5_500_000L,
                     expenseTotal = 125_000L,
                     authorOptions = previewAuthorOptions(),
+                    categoryOptions = previewCategoryOptions(),
                 ),
             onBack = {},
             onAddTransaction = {},

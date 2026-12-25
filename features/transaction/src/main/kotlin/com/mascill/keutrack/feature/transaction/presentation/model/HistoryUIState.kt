@@ -26,8 +26,14 @@ data class HistoryUIState(
     val authorUserId: String? = null,
     val authorOptions: List<HistoryAuthorOption> = emptyList(),
     val hasActiveAuthorFilter: Boolean = false,
+    val categoryKey: String? = null,
+    val categoryOptions: List<HistoryCategoryOption> = emptyList(),
+    val hasActiveCategoryFilter: Boolean = false,
     val walletName: String = "",
 ) {
     val selectedAuthorLabel: String
         get() = authorOptions.firstOrNull { it.userId == authorUserId }?.label.orEmpty()
+
+    val selectedCategoryLabel: String
+        get() = categoryOptions.firstOrNull { it.key == categoryKey }?.label.orEmpty()
 }

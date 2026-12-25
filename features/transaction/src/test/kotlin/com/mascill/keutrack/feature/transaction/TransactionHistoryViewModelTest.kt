@@ -3,6 +3,8 @@ package com.mascill.keutrack.feature.transaction
 import androidx.lifecycle.SavedStateHandle
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
+import com.mascill.keutrack.core.domain.model.Category
+import com.mascill.keutrack.core.domain.model.CategoryType
 import com.mascill.keutrack.core.domain.model.FamilyGroup
 import com.mascill.keutrack.core.domain.model.PeriodPreferences
 import com.mascill.keutrack.core.domain.model.PeriodTotals
@@ -984,6 +986,222 @@ class TransactionHistoryViewModelTest {
             verify(exactly = 0) { getPeriodTotals(any()) }
         }
 
+    @Test
+    fun `personal category filter forwards categoryIds to list and totals`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            stub(
+                emptyList(),
+                personalOnly = true,
+                personalWalletId = "w-p",
+                categories = listOf(personalCategory()),
+            )
+            val vm = createViewModel(personalOnly = true)
+
+            vm.uiState.test {
+                skipItems(1)
+                advanceUntilIdle()
+                val loaded = awaitItem()
+                assertThat(loaded.categoryOptions.map { it.key })
+                    .containsExactly(null, "default:cat_makanan")
+                    .inOrder()
+                vm.onCategorySelected("default:cat_makanan")
+                advanceUntilIdle()
+                val filtered = expectMostRecentItem()
+                assertThat(filtered.categoryKey).isEqualTo("default:cat_makanan")
+                assertThat(filtered.hasActiveCategoryFilter).isTrue()
+                assertThat(filtered.selectedCategoryLabel).isEqualTo("Makanan")
+                cancelAndIgnoreRemainingEvents()
+            }
+
+            verify {
+                getTransactions(
+                    match { params ->
+                        params.walletId == "w-p" &&
+                            params.categoryIds == listOf("cat_makanan")
+                    },
+                )
+            }
+            verify {
+                getPeriodTotals(
+                    match { params ->
+                        params.walletId == "w-p" &&
+                            params.categoryIds == listOf("cat_makanan")
+                    },
+                )
+            }
+        }
+
+    @Test
+    fun `family category filter groups default ids across wallets`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            stub(
+                emptyList(),
+                familyId = "fam-1",
+                familyOnly = true,
+                family = familyGroup(),
+                familyWallets =
+                    listOf(
+                        familyWallet(id = "w-fam", name = "Liburan"),
+                        familyWallet(id = "w-anak", name = "Anak"),
+                    ),
+                categories =
+                    listOf(
+                        familyCategory(walletId = "w-fam"),
+                        familyCategory(walletId = "w-anak"),
+                    ),
+            )
+            val vm = createViewModel(familyOnly = true)
+
+            vm.uiState.test {
+                skipItems(1)
+                advanceUntilIdle()
+                val loaded = awaitItem()
+                assertThat(loaded.categoryOptions.map { it.label })
+                    .containsExactly("Semua", "Makanan")
+                    .inOrder()
+                vm.onCategorySelected("default:cat_makanan")
+                advanceUntilIdle()
+                cancelAndIgnoreRemainingEvents()
+            }
+
+            verify {
+                getTransactions(
+                    match { params ->
+                        params.familyId == "fam-1" &&
+                            params.categoryIds.containsAll(
+                                listOf("w-fam_cat_makanan", "w-anak_cat_makanan"),
+                            ) &&
+                            params.categoryIds.size == 2
+                    },
+                )
+            }
+            verify {
+                getPeriodTotals(
+                    match { params ->
+                        params.familyId == "fam-1" &&
+                            params.categoryIds.containsAll(
+                                listOf("w-fam_cat_makanan", "w-anak_cat_makanan"),
+                            )
+                    },
+                )
+            }
+        }
+
+    @Test
+    fun `category Semua after filter clears categoryIds on both use cases`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            stub(
+                emptyList(),
+                personalOnly = true,
+                personalWalletId = "w-p",
+                categories = listOf(personalCategory()),
+            )
+            val txParams = mutableListOf<GetTransactionsUseCase.Params>()
+            val totalParams = mutableListOf<GetPeriodTotalsUseCase.Params>()
+            every { getTransactions(any()) } answers {
+                txParams.add(firstArg())
+                flowOf(emptyList())
+            }
+            every { getPeriodTotals(any()) } answers {
+                totalParams.add(firstArg())
+                flowOf(PeriodTotals())
+            }
+            val vm = createViewModel(personalOnly = true)
+
+            vm.uiState.test {
+                skipItems(1)
+                advanceUntilIdle()
+                awaitItem()
+                vm.onCategorySelected("default:cat_makanan")
+                advanceUntilIdle()
+                vm.onClearCategoryFilter()
+                advanceUntilIdle()
+                val state = expectMostRecentItem()
+                assertThat(state.categoryKey).isNull()
+                assertThat(state.hasActiveCategoryFilter).isFalse()
+                cancelAndIgnoreRemainingEvents()
+            }
+
+            assertThat(txParams.any { it.categoryIds == listOf("cat_makanan") }).isTrue()
+            assertThat(txParams.last().categoryIds).isEmpty()
+            assertThat(totalParams.any { it.categoryIds == listOf("cat_makanan") }).isTrue()
+            assertThat(totalParams.last().categoryIds).isEmpty()
+        }
+
+    @Test
+    fun `restores category filter from SavedStateHandle`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            stub(
+                emptyList(),
+                personalOnly = true,
+                personalWalletId = "w-p",
+                categories = listOf(personalCategory()),
+            )
+            val vm =
+                createViewModel(
+                    personalOnly = true,
+                    extraState = mapOf("categoryKey" to "default:cat_makanan"),
+                )
+
+            vm.uiState.test {
+                skipItems(1)
+                advanceUntilIdle()
+                val state = awaitItem()
+                assertThat(state.categoryKey).isEqualTo("default:cat_makanan")
+                assertThat(state.hasActiveCategoryFilter).isTrue()
+                cancelAndIgnoreRemainingEvents()
+            }
+
+            verify {
+                getTransactions(
+                    match { params ->
+                        params.walletId == "w-p" &&
+                            params.categoryIds == listOf("cat_makanan")
+                    },
+                )
+            }
+        }
+
+    @Test
+    fun `wallet scope category chips stay on that wallet`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            stub(
+                emptyList(),
+                familyId = "fam-1",
+                family = familyGroup(),
+                familyWallets = listOf(familyWallet(id = "w-anak", name = "Anak")),
+                scopedWallet = familyWallet(id = "w-anak", name = "Anak"),
+                categories =
+                    listOf(
+                        familyCategory(walletId = "w-anak"),
+                        familyCategory(walletId = "w-fam"),
+                        personalCategory(),
+                    ),
+            )
+            val vm = createViewModel(walletId = "w-anak")
+
+            vm.uiState.test {
+                skipItems(1)
+                advanceUntilIdle()
+                val state = awaitItem()
+                assertThat(state.categoryOptions.map { it.key })
+                    .containsExactly(null, "default:cat_makanan")
+                    .inOrder()
+                vm.onCategorySelected("default:cat_makanan")
+                advanceUntilIdle()
+                cancelAndIgnoreRemainingEvents()
+            }
+
+            verify {
+                getTransactions(
+                    match { params ->
+                        params.walletId == "w-anak" &&
+                            params.categoryIds == listOf("w-anak_cat_makanan")
+                    },
+                )
+            }
+        }
+
     private fun stub(
         transactions: List<Transaction>,
         familyId: String? = null,
@@ -995,6 +1213,7 @@ class TransactionHistoryViewModelTest {
         familyWallets: List<Wallet> = emptyList(),
         archivedFamilyWalletIds: Set<String> = emptySet(),
         scopedWallet: Wallet? = null,
+        categories: List<Category> = emptyList(),
     ) {
         every { userRepository.getCurrentUser() } returns flowOf(
             User("u", "Irul", "a@b.c", null, familyId = familyId),
@@ -1009,7 +1228,7 @@ class TransactionHistoryViewModelTest {
             every { getTransactions(any()) } returns flowOf(transactions)
             every { getPeriodTotals(any()) } returns flowOf(periodTotals)
         }
-        every { observeCategoryLookup() } returns flowOf(emptyList())
+        every { observeCategoryLookup() } returns flowOf(categories)
         every { getWalletSummary() } returns flowOf(
             WalletSummary(
                 personalWallet = personalWalletId?.let { personalWallet(it) },
@@ -1081,5 +1300,30 @@ class TransactionHistoryViewModelTest {
         familyId = "fam-1",
         name = name,
         type = WalletType.FAMILY,
+    )
+
+    private fun personalCategory() = Category(
+        id = "cat_makanan",
+        walletId = "w-p",
+        userId = "u",
+        name = "Makanan",
+        icon = "Restaurant",
+        color = "#FF7043",
+        type = CategoryType.EXPENSE,
+        isDefault = true,
+        defaultKey = "cat_makanan",
+    )
+
+    private fun familyCategory(walletId: String) = Category(
+        id = "${walletId}_cat_makanan",
+        walletId = walletId,
+        userId = "u",
+        familyId = "fam-1",
+        name = "Makanan",
+        icon = "Restaurant",
+        color = "#FF7043",
+        type = CategoryType.EXPENSE,
+        isDefault = true,
+        defaultKey = "cat_makanan",
     )
 }

@@ -27,6 +27,8 @@ fun AllHistoryRouting(
         onClearPeriodFilter = viewModel::onClearPeriodFilter,
         onAuthorSelected = viewModel::onAuthorSelected,
         onClearAuthorFilter = viewModel::onClearAuthorFilter,
+        onCategorySelected = viewModel::onCategorySelected,
+        onClearCategoryFilter = viewModel::onClearCategoryFilter,
     )
 }
 
@@ -50,6 +52,8 @@ fun PersonalHistoryRouting(
         onClearPeriodFilter = viewModel::onClearPeriodFilter,
         onAuthorSelected = viewModel::onAuthorSelected,
         onClearAuthorFilter = viewModel::onClearAuthorFilter,
+        onCategorySelected = viewModel::onCategorySelected,
+        onClearCategoryFilter = viewModel::onClearCategoryFilter,
     )
 }
 
@@ -73,6 +77,8 @@ fun FamilyHistoryRouting(
         onClearPeriodFilter = viewModel::onClearPeriodFilter,
         onAuthorSelected = viewModel::onAuthorSelected,
         onClearAuthorFilter = viewModel::onClearAuthorFilter,
+        onCategorySelected = viewModel::onCategorySelected,
+        onClearCategoryFilter = viewModel::onClearCategoryFilter,
     )
 }
 
@@ -96,6 +102,8 @@ fun WalletHistoryRouting(
         onClearPeriodFilter = viewModel::onClearPeriodFilter,
         onAuthorSelected = viewModel::onAuthorSelected,
         onClearAuthorFilter = viewModel::onClearAuthorFilter,
+        onCategorySelected = viewModel::onCategorySelected,
+        onClearCategoryFilter = viewModel::onClearCategoryFilter,
     )
 }
 

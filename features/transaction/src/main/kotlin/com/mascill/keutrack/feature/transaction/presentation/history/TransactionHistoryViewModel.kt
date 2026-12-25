@@ -5,6 +5,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.mascill.keutrack.core.common.utils.CommonDispatcher
 import com.mascill.keutrack.core.common.utils.PeriodBounds
+import com.mascill.keutrack.core.domain.model.Category
+import com.mascill.keutrack.core.domain.model.DefaultCategories
 import com.mascill.keutrack.core.domain.model.FamilyGroup
 import com.mascill.keutrack.core.domain.model.PeriodTotals
 import com.mascill.keutrack.core.domain.model.TransactionWriteResult
@@ -20,7 +22,9 @@ import com.mascill.keutrack.core.domain.usecase.GetWalletSummaryUseCase
 import com.mascill.keutrack.core.domain.usecase.ObserveCategoryLookupUseCase
 import com.mascill.keutrack.core.domain.usecase.ObservePeriodPreferencesUseCase
 import com.mascill.keutrack.core.domain.usecase.RetryPendingSyncUseCase
+import com.mascill.keutrack.core.domain.usecase.WalletSummary
 import com.mascill.keutrack.feature.transaction.presentation.model.HistoryAuthorOption
+import com.mascill.keutrack.feature.transaction.presentation.model.HistoryCategoryOption
 import com.mascill.keutrack.feature.transaction.presentation.model.HistoryPeriod
 import com.mascill.keutrack.feature.transaction.presentation.model.HistoryPeriodLabels
 import com.mascill.keutrack.feature.transaction.presentation.model.HistoryPeriodPreset
@@ -66,6 +70,7 @@ class TransactionHistoryViewModel @Inject constructor(
     private val scope = readHistoryScope(savedStateHandle)
     private val period = MutableStateFlow(readPeriod(savedStateHandle))
     private val selectedUserId = MutableStateFlow(readAuthor(savedStateHandle))
+    private val selectedCategoryKey = MutableStateFlow(readCategory(savedStateHandle))
     private val periodRangeError = MutableStateFlow<String?>(null)
     private val noticeMessage = MutableStateFlow<String?>(null)
     private val isDeleting = MutableStateFlow(false)
@@ -92,6 +97,35 @@ class TransactionHistoryViewModel @Inject constructor(
             }
             AuthorContext(options = options, userId = effective)
         }
+    private val categoryContext =
+        combine(
+            observeCategoryLookup(),
+            getWalletSummary(),
+            walletFlow,
+            userRepository.getCurrentUser(),
+            selectedCategoryKey,
+        ) { categories, summary, wallet, user, selected ->
+            val options =
+                buildCategoryOptions(
+                    scope = scope,
+                    categories = categories,
+                    summary = summary,
+                    wallet = wallet,
+                    familyId = user?.familyId,
+                    scopedWalletId = scopedWalletId,
+                )
+            val effective = effectiveCategoryKey(selected, options)
+            if (selected != effective) {
+                persistCategory(effective)
+            }
+            val categoryIds =
+                options.firstOrNull { it.key == effective }?.categoryIds.orEmpty()
+            CategoryContext(
+                options = options,
+                key = effective,
+                categoryIds = categoryIds,
+            )
+        }
 
     private val queryContext =
         when (scope) {
@@ -100,12 +134,14 @@ class TransactionHistoryViewModel @Inject constructor(
                     userRepository.getCurrentUser(),
                     periodContext,
                     authorContext,
-                ) { user, context, author ->
+                    categoryContext,
+                ) { user, context, author, category ->
                     val familyId = user?.familyId
                     val (selection, startDay) = context
                     HistoryQuery(
                         familyId = familyId,
                         userId = author.userId,
+                        categoryIds = category.categoryIds,
                         period = selection,
                         cycleStartDay = startDay,
                         canQuery = !familyId.isNullOrBlank(),
@@ -115,11 +151,12 @@ class TransactionHistoryViewModel @Inject constructor(
             }
 
             HistoryScope.Personal -> {
-                combine(getWalletSummary(), periodContext) { summary, context ->
+                combine(getWalletSummary(), periodContext, categoryContext) { summary, context, category ->
                     val walletId = summary.personalWallet?.id
                     val (selection, startDay) = context
                     HistoryQuery(
                         walletId = walletId,
+                        categoryIds = category.categoryIds,
                         period = selection,
                         cycleStartDay = startDay,
                         canQuery = !walletId.isNullOrBlank(),
@@ -128,12 +165,18 @@ class TransactionHistoryViewModel @Inject constructor(
             }
 
             HistoryScope.Wallet -> {
-                combine(walletFlow, periodContext, authorContext) { wallet, context, author ->
+                combine(
+                    walletFlow,
+                    periodContext,
+                    authorContext,
+                    categoryContext,
+                ) { wallet, context, author, category ->
                     val (selection, startDay) = context
                     val isFamily = wallet?.type == WalletType.FAMILY
                     HistoryQuery(
                         walletId = scopedWalletId,
                         userId = if (isFamily) author.userId else null,
+                        categoryIds = category.categoryIds,
                         period = selection,
                         cycleStartDay = startDay,
                         canQuery = scopedWalletId.isNotBlank(),
@@ -143,10 +186,11 @@ class TransactionHistoryViewModel @Inject constructor(
             }
 
             HistoryScope.All -> {
-                combine(periodContext, authorContext) { context, author ->
+                combine(periodContext, authorContext, categoryContext) { context, author, category ->
                     val (selection, startDay) = context
                     HistoryQuery(
                         userId = author.userId,
+                        categoryIds = category.categoryIds,
                         period = selection,
                         cycleStartDay = startDay,
                         canQuery = true,
@@ -168,6 +212,7 @@ class TransactionHistoryViewModel @Inject constructor(
                         familyId = query.familyId,
                         userId = query.userId,
                         familyLimit = query.familyLimit,
+                        categoryIds = query.categoryIds,
                     ),
                 )
             }
@@ -185,6 +230,7 @@ class TransactionHistoryViewModel @Inject constructor(
                         walletId = query.walletId,
                         familyId = query.familyId,
                         userId = query.userId,
+                        categoryIds = query.categoryIds,
                     ),
                 )
             }
@@ -204,14 +250,19 @@ class TransactionHistoryViewModel @Inject constructor(
             },
             observeCategoryLookup(),
             combine(getWalletSummary(), walletFlow) { summary, wallet -> summary to wallet },
-            combine(periodContext, isDeleting, authorContext) { context, deleting, author ->
-                Triple(context, deleting, author)
+            combine(
+                combine(periodContext, isDeleting) { context, deleting -> context to deleting },
+                authorContext,
+                categoryContext,
+            ) { periodDeleting, author, category ->
+                Triple(periodDeleting, author, category)
             },
-        ) { listAndTotals, userContext, categories, walletContext, periodDeletingAuthor ->
+        ) { listAndTotals, userContext, categories, walletContext, periodDeletingAuthorCategory ->
             val (transactions, totals) = listAndTotals
             val (currentUserId, rangeError, notice) = userContext
             val (walletSummary, scopedWallet) = walletContext
-            val (context, deleting, author) = periodDeletingAuthor
+            val (periodDeleting, author, category) = periodDeletingAuthorCategory
+            val (context, deleting) = periodDeleting
             val (selection, startDay) = context
             val categoriesById = categories.associateBy { it.id }
             val walletsById = TransactionUiMapper.mapWallets(walletSummary)
@@ -245,6 +296,9 @@ class TransactionHistoryViewModel @Inject constructor(
                 authorUserId = author.userId,
                 authorOptions = author.options,
                 hasActiveAuthorFilter = author.userId != null,
+                categoryKey = category.key,
+                categoryOptions = category.options,
+                hasActiveCategoryFilter = category.key != null,
                 walletName = scopedWallet?.name.orEmpty(),
             )
         }.catch { e ->
@@ -309,6 +363,16 @@ class TransactionHistoryViewModel @Inject constructor(
         onAuthorSelected(null)
     }
 
+    fun onCategorySelected(categoryKey: String?) {
+        val normalized = categoryKey?.trim()?.takeIf { it.isNotBlank() }
+        selectedCategoryKey.value = normalized
+        persistCategory(normalized)
+    }
+
+    fun onClearCategoryFilter() {
+        onCategorySelected(null)
+    }
+
     fun onReadOnlyTransactionTapped() {
         noticeMessage.value = ERR_NOT_OWNER
     }
@@ -369,6 +433,14 @@ class TransactionHistoryViewModel @Inject constructor(
         }
     }
 
+    private fun persistCategory(categoryKey: String?) {
+        if (categoryKey == null) {
+            savedStateHandle.remove<String>(KEY_CATEGORY_KEY)
+        } else {
+            savedStateHandle[KEY_CATEGORY_KEY] = categoryKey
+        }
+    }
+
     private fun transactionParams(
         period: HistoryPeriod,
         cycleStartDay: Int,
@@ -376,6 +448,7 @@ class TransactionHistoryViewModel @Inject constructor(
         familyId: String? = null,
         userId: String? = null,
         familyLimit: Boolean = false,
+        categoryIds: List<String> = emptyList(),
     ): GetTransactionsUseCase.Params {
         val range = instantRange(period, cycleStartDay)
         return GetTransactionsUseCase.Params(
@@ -385,6 +458,7 @@ class TransactionHistoryViewModel @Inject constructor(
             endDate = range?.endInclusive,
             limit = if (familyLimit) FAMILY_HISTORY_LIMIT else HISTORY_LIMIT,
             userId = userId,
+            categoryIds = categoryIds,
         )
     }
 
@@ -394,6 +468,7 @@ class TransactionHistoryViewModel @Inject constructor(
         walletId: String? = null,
         familyId: String? = null,
         userId: String? = null,
+        categoryIds: List<String> = emptyList(),
     ): GetPeriodTotalsUseCase.Params {
         val range = instantRange(period, cycleStartDay)
         return GetPeriodTotalsUseCase.Params(
@@ -402,6 +477,7 @@ class TransactionHistoryViewModel @Inject constructor(
             startDate = range?.start,
             endDate = range?.endInclusive,
             userId = userId,
+            categoryIds = categoryIds,
         )
     }
 
@@ -428,6 +504,7 @@ class TransactionHistoryViewModel @Inject constructor(
         val walletId: String? = null,
         val familyId: String? = null,
         val userId: String? = null,
+        val categoryIds: List<String> = emptyList(),
         val period: HistoryPeriod,
         val cycleStartDay: Int,
         val canQuery: Boolean,
@@ -439,6 +516,12 @@ class TransactionHistoryViewModel @Inject constructor(
         val userId: String?,
     )
 
+    private data class CategoryContext(
+        val options: List<HistoryCategoryOption>,
+        val key: String?,
+        val categoryIds: List<String>,
+    )
+
     private companion object {
         const val ARG_FAMILY_ONLY = "familyOnly"
         const val ARG_PERSONAL_ONLY = "personalOnly"
@@ -447,7 +530,11 @@ class TransactionHistoryViewModel @Inject constructor(
         const val KEY_CUSTOM_FROM = "customFromEpochDay"
         const val KEY_CUSTOM_TO = "customToEpochDay"
         const val KEY_AUTHOR_USER_ID = "authorUserId"
+        const val KEY_CATEGORY_KEY = "categoryKey"
         const val AUTHOR_LABEL_ALL = "Semua"
+        const val CATEGORY_LABEL_ALL = "Semua"
+        const val CATEGORY_KEY_DEFAULT_PREFIX = "default:"
+        const val CATEGORY_KEY_CUSTOM_PREFIX = "custom:"
         const val AUTHOR_LABEL_ME = "Saya"
         const val AUTHOR_LABEL_FALLBACK = "Anggota"
         val AUTHOR_LABEL_LOCALE: Locale = Locale.forLanguageTag("id-ID")
@@ -512,6 +599,9 @@ class TransactionHistoryViewModel @Inject constructor(
         fun readAuthor(handle: SavedStateHandle): String? =
             handle.get<String>(KEY_AUTHOR_USER_ID)?.trim()?.takeIf { it.isNotBlank() }
 
+        fun readCategory(handle: SavedStateHandle): String? =
+            handle.get<String>(KEY_CATEGORY_KEY)?.trim()?.takeIf { it.isNotBlank() }
+
         fun buildAuthorOptions(
             scope: HistoryScope,
             family: FamilyGroup?,
@@ -558,5 +648,120 @@ class TransactionHistoryViewModel @Inject constructor(
             if (options.isEmpty() || selected.isNullOrBlank()) return null
             return selected.takeIf { id -> options.any { it.userId == id } }
         }
+
+        fun buildCategoryOptions(
+            scope: HistoryScope,
+            categories: List<Category>,
+            summary: WalletSummary,
+            wallet: Wallet?,
+            familyId: String?,
+            scopedWalletId: String,
+        ): List<HistoryCategoryOption> {
+            val scoped = scopedCategories(scope, categories, summary, wallet, familyId, scopedWalletId)
+            if (scoped.isEmpty()) return emptyList()
+            val grouped = linkedMapOf<String, MutableCategoryGroup>()
+            scoped.forEach { category ->
+                val key = categoryFilterKey(category)
+                val existing = grouped[key]
+                if (existing == null) {
+                    grouped[key] =
+                        MutableCategoryGroup(
+                            key = key,
+                            label = category.name,
+                            defaultKey = categoryDefaultKey(category),
+                            ids = mutableListOf(category.id),
+                        )
+                } else {
+                    existing.ids.add(category.id)
+                    if (existing.label.isBlank() && category.name.isNotBlank()) {
+                        existing.label = category.name
+                    }
+                }
+            }
+            val defaults =
+                DefaultCategories.templates.mapNotNull { template ->
+                    grouped["$CATEGORY_KEY_DEFAULT_PREFIX${template.key}"]?.toOption()
+                }
+            val customs =
+                grouped.values
+                    .filter { it.defaultKey == null }
+                    .map { it.toOption() }
+                    .sortedBy { it.label.lowercase(AUTHOR_LABEL_LOCALE) }
+            return buildList {
+                add(HistoryCategoryOption(key = null, label = CATEGORY_LABEL_ALL))
+                addAll(defaults)
+                addAll(customs)
+            }
+        }
+
+        fun effectiveCategoryKey(
+            selected: String?,
+            options: List<HistoryCategoryOption>,
+        ): String? {
+            if (options.isEmpty() || selected.isNullOrBlank()) return null
+            return selected.takeIf { key -> options.any { it.key == key } }
+        }
+
+        private fun scopedCategories(
+            scope: HistoryScope,
+            categories: List<Category>,
+            summary: WalletSummary,
+            wallet: Wallet?,
+            familyId: String?,
+            scopedWalletId: String,
+        ): List<Category> =
+            when (scope) {
+                HistoryScope.Personal -> {
+                    val walletId = summary.personalWallet?.id
+                    if (walletId.isNullOrBlank()) {
+                        emptyList()
+                    } else {
+                        categories.filter { it.walletId == walletId }
+                    }
+                }
+                HistoryScope.Wallet -> {
+                    val walletId = wallet?.id?.takeIf { it.isNotBlank() } ?: scopedWalletId
+                    if (walletId.isBlank()) {
+                        emptyList()
+                    } else {
+                        categories.filter { it.walletId == walletId }
+                    }
+                }
+                HistoryScope.Family -> {
+                    val familyWalletIds =
+                        (summary.familyWallets.map { it.id } + summary.archivedFamilyWalletIds)
+                            .toSet()
+                    categories.filter { category ->
+                        (!familyId.isNullOrBlank() && category.familyId == familyId) ||
+                            category.walletId in familyWalletIds
+                    }
+                }
+                HistoryScope.All -> categories
+            }
+
+        private fun categoryDefaultKey(category: Category): String? =
+            category.defaultKey?.takeIf { it.isNotBlank() }
+                ?: DefaultCategories.keyOf(category.id)
+
+        private fun categoryFilterKey(category: Category): String {
+            val defaultKey = categoryDefaultKey(category)
+            if (defaultKey != null) return "$CATEGORY_KEY_DEFAULT_PREFIX$defaultKey"
+            val name = category.name.trim().lowercase(AUTHOR_LABEL_LOCALE)
+            return "$CATEGORY_KEY_CUSTOM_PREFIX${category.type.value}:$name"
+        }
+    }
+
+    private data class MutableCategoryGroup(
+        val key: String,
+        var label: String,
+        val defaultKey: String?,
+        val ids: MutableList<String>,
+    ) {
+        fun toOption(): HistoryCategoryOption =
+            HistoryCategoryOption(
+                key = key,
+                label = label,
+                categoryIds = ids.distinct(),
+            )
     }
 }

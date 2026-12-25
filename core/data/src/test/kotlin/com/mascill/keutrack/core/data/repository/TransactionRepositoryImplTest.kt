@@ -279,6 +279,7 @@ class TransactionRepositoryImplTest {
                 endMs = null,
                 limit = 20,
                 userId = null,
+                categoryIds = emptyList(),
             )
         } returns flowOf(listOf(entity))
 
@@ -300,6 +301,7 @@ class TransactionRepositoryImplTest {
                 endMs = null,
                 limit = 20,
                 userId = null,
+                categoryIds = emptyList(),
             )
         }
     }
@@ -316,6 +318,7 @@ class TransactionRepositoryImplTest {
                 endMs = null,
                 limit = 50,
                 userId = "u-2",
+                categoryIds = emptyList(),
             )
         } returns flowOf(emptyList())
 
@@ -338,6 +341,46 @@ class TransactionRepositoryImplTest {
                 endMs = null,
                 limit = 50,
                 userId = "u-2",
+                categoryIds = emptyList(),
+            )
+        }
+    }
+
+    @Test
+    fun `observeTransactions forwards categoryIds to local`() = runTest {
+        every {
+            local.observeFiltered(
+                walletId = "wallet-1",
+                familyId = null,
+                type = null,
+                categoryId = null,
+                startMs = null,
+                endMs = null,
+                limit = 50,
+                userId = null,
+                categoryIds = listOf("cat_makanan", "w-fam_cat_makanan"),
+            )
+        } returns flowOf(emptyList())
+
+        repo.observeTransactions(
+            walletId = "wallet-1",
+            categoryIds = listOf("cat_makanan", "w-fam_cat_makanan"),
+        ).test {
+            assertThat(awaitItem()).isEmpty()
+            awaitComplete()
+        }
+
+        verify(exactly = 1) {
+            local.observeFiltered(
+                walletId = "wallet-1",
+                familyId = null,
+                type = null,
+                categoryId = null,
+                startMs = null,
+                endMs = null,
+                limit = 50,
+                userId = null,
+                categoryIds = listOf("cat_makanan", "w-fam_cat_makanan"),
             )
         }
     }
@@ -363,6 +406,7 @@ class TransactionRepositoryImplTest {
                 startMs = start.toEpochMilli(),
                 endMs = end.toEpochMilli(),
                 userId = null,
+                categoryIds = emptyList(),
             )
         } returns flowOf(emptyList())
 
@@ -382,6 +426,7 @@ class TransactionRepositoryImplTest {
                 startMs = start.toEpochMilli(),
                 endMs = end.toEpochMilli(),
                 userId = null,
+                categoryIds = emptyList(),
             )
         }
     }
@@ -395,6 +440,7 @@ class TransactionRepositoryImplTest {
                 startMs = null,
                 endMs = null,
                 userId = null,
+                categoryIds = emptyList(),
             )
         } returns flowOf(emptyList())
 
@@ -410,6 +456,7 @@ class TransactionRepositoryImplTest {
                 startMs = null,
                 endMs = null,
                 userId = null,
+                categoryIds = emptyList(),
             )
         }
     }
@@ -423,6 +470,7 @@ class TransactionRepositoryImplTest {
                 startMs = null,
                 endMs = null,
                 userId = "u-2",
+                categoryIds = emptyList(),
             )
         } returns flowOf(emptyList())
 
@@ -438,6 +486,7 @@ class TransactionRepositoryImplTest {
                 startMs = null,
                 endMs = null,
                 userId = "u-2",
+                categoryIds = emptyList(),
             )
         }
     }
@@ -451,6 +500,7 @@ class TransactionRepositoryImplTest {
                 startMs = null,
                 endMs = null,
                 userId = null,
+                categoryIds = emptyList(),
             )
         } returns flowOf(emptyList())
 
@@ -466,6 +516,7 @@ class TransactionRepositoryImplTest {
                 startMs = null,
                 endMs = null,
                 userId = null,
+                categoryIds = emptyList(),
             )
         }
     }
@@ -479,6 +530,7 @@ class TransactionRepositoryImplTest {
                 startMs = null,
                 endMs = null,
                 userId = null,
+                categoryIds = emptyList(),
             )
         } returns flowOf(
             listOf(
@@ -504,6 +556,7 @@ class TransactionRepositoryImplTest {
                 startMs = null,
                 endMs = null,
                 userId = null,
+                categoryIds = emptyList(),
             )
         } returns flowOf(
             listOf(AmountByTypeRow(type = TransactionType.INCOME.value, total = 500_000L)),
@@ -514,6 +567,39 @@ class TransactionRepositoryImplTest {
             assertThat(totals.incomeTotal).isEqualTo(500_000L)
             assertThat(totals.expenseTotal).isEqualTo(0L)
             awaitComplete()
+        }
+    }
+
+    @Test
+    fun `observePeriodTotals forwards categoryIds to local`() = runTest {
+        every {
+            local.observeSumsByType(
+                walletId = "wallet-1",
+                familyId = null,
+                startMs = null,
+                endMs = null,
+                userId = null,
+                categoryIds = listOf("cat_makanan"),
+            )
+        } returns flowOf(emptyList())
+
+        repo.observePeriodTotals(
+            walletId = "wallet-1",
+            categoryIds = listOf("cat_makanan"),
+        ).test {
+            awaitItem()
+            awaitComplete()
+        }
+
+        verify(exactly = 1) {
+            local.observeSumsByType(
+                walletId = "wallet-1",
+                familyId = null,
+                startMs = null,
+                endMs = null,
+                userId = null,
+                categoryIds = listOf("cat_makanan"),
+            )
         }
     }
 

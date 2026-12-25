@@ -27,6 +27,8 @@ fun PersonalHistoryScreen(
     onClearPeriodFilter: () -> Unit = {},
     onAuthorSelected: (String?) -> Unit = {},
     onClearAuthorFilter: () -> Unit = {},
+    onCategorySelected: (String?) -> Unit = {},
+    onClearCategoryFilter: () -> Unit = {},
 ) {
     HistoryScreenContent(
         uiState = uiState,
@@ -43,6 +45,8 @@ fun PersonalHistoryScreen(
         onClearPeriodFilter = onClearPeriodFilter,
         onAuthorSelected = onAuthorSelected,
         onClearAuthorFilter = onClearAuthorFilter,
+        onCategorySelected = onCategorySelected,
+        onClearCategoryFilter = onClearCategoryFilter,
     )
 }
 
@@ -58,6 +62,7 @@ private fun PersonalHistoryScreenPreview() {
                     scope = HistoryScope.Personal,
                     incomeTotal = 5_500_000L,
                     expenseTotal = 125_000L,
+                    categoryOptions = previewCategoryOptions(),
                 ),
             onBack = {},
             onAddTransaction = {},
@@ -81,6 +86,26 @@ private fun PersonalHistoryScreenDarkPreview() {
                     scope = HistoryScope.Personal,
                     incomeTotal = 5_500_000L,
                     expenseTotal = 125_000L,
+                    categoryOptions = previewCategoryOptions(),
+                ),
+            onBack = {},
+            onAddTransaction = {},
+        )
+    }
+}
+
+@Preview(showBackground = true, name = "Personal history — Empty category filter")
+@Composable
+private fun PersonalHistoryEmptyCategoryPreview() {
+    KeuTrackTheme {
+        PersonalHistoryScreen(
+            uiState =
+                HistoryUIState(
+                    isLoading = false,
+                    scope = HistoryScope.Personal,
+                    categoryKey = "default:cat_makanan",
+                    categoryOptions = previewCategoryOptions(),
+                    hasActiveCategoryFilter = true,
                 ),
             onBack = {},
             onAddTransaction = {},

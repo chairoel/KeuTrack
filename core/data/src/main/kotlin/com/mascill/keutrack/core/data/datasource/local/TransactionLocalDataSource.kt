@@ -17,6 +17,7 @@ interface TransactionLocalDataSource {
         endMs: Long?,
         limit: Int,
         userId: String? = null,
+        categoryIds: List<String> = emptyList(),
     ): Flow<List<TransactionEntity>>
 
     fun observeRecent(limit: Int): Flow<List<TransactionEntity>>
@@ -27,6 +28,7 @@ interface TransactionLocalDataSource {
         startMs: Long? = null,
         endMs: Long? = null,
         userId: String? = null,
+        categoryIds: List<String> = emptyList(),
     ): Flow<List<AmountByTypeRow>>
 
     suspend fun getById(id: String): TransactionEntity?

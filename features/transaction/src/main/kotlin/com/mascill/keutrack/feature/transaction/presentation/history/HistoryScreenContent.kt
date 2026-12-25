@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -37,11 +38,13 @@ import com.mascill.keutrack.core.domain.model.SyncStatus
 import com.mascill.keutrack.feature.transaction.presentation.components.DateRangePickerDialogHost
 import com.mascill.keutrack.feature.transaction.presentation.components.DeleteTransactionDialog
 import com.mascill.keutrack.feature.transaction.presentation.components.HistoryAuthorBar
+import com.mascill.keutrack.feature.transaction.presentation.components.HistoryCategoryBar
 import com.mascill.keutrack.feature.transaction.presentation.components.HistoryPeriodBar
 import com.mascill.keutrack.feature.transaction.presentation.components.HistoryPeriodTotalsRow
 import com.mascill.keutrack.feature.transaction.presentation.components.SwipeRevealRow
 import com.mascill.keutrack.feature.transaction.presentation.components.TransactionHistoryRow
 import com.mascill.keutrack.feature.transaction.presentation.model.HistoryAuthorOption
+import com.mascill.keutrack.feature.transaction.presentation.model.HistoryCategoryOption
 import com.mascill.keutrack.feature.transaction.presentation.model.HistoryPeriodPreset
 import com.mascill.keutrack.feature.transaction.presentation.model.HistoryScope
 import com.mascill.keutrack.feature.transaction.presentation.model.HistoryUIState
@@ -57,6 +60,19 @@ private const val HISTORY_AUTHOR_PERIOD_EMPTY_TITLE = "Tidak ada transaksi dari 
 private const val HISTORY_AUTHOR_EMPTY_BODY = "Coba ubah filter penulis."
 private const val HISTORY_AUTHOR_PERIOD_EMPTY_BODY = "Coba ubah filter penulis atau tanggal."
 private const val HISTORY_CLEAR_AUTHOR_CTA = "Semua penulis"
+private const val HISTORY_CATEGORY_EMPTY_TITLE = "Tidak ada transaksi di kategori %s"
+private const val HISTORY_CATEGORY_PERIOD_EMPTY_TITLE =
+    "Tidak ada transaksi di kategori %s di periode ini"
+private const val HISTORY_CATEGORY_AUTHOR_EMPTY_TITLE =
+    "Tidak ada transaksi dari %s di kategori %s"
+private const val HISTORY_CATEGORY_AUTHOR_PERIOD_EMPTY_TITLE =
+    "Tidak ada transaksi dari %s di kategori %s di periode ini"
+private const val HISTORY_CATEGORY_EMPTY_BODY = "Coba ubah filter kategori."
+private const val HISTORY_CATEGORY_PERIOD_EMPTY_BODY = "Coba ubah filter kategori atau tanggal."
+private const val HISTORY_CATEGORY_AUTHOR_EMPTY_BODY = "Coba ubah filter kategori atau penulis."
+private const val HISTORY_CATEGORY_AUTHOR_PERIOD_EMPTY_BODY =
+    "Coba ubah filter kategori, penulis, atau tanggal."
+private const val HISTORY_CLEAR_CATEGORY_CTA = "Semua kategori"
 private const val HISTORY_EMPTY_CTA = "Tambah transaksi"
 private const val HISTORY_ERROR_DISMISS = "Dismiss"
 private const val HISTORY_TOP_BAR_ELEVATION = 4
@@ -67,6 +83,7 @@ private const val HISTORY_CONTENT_PT = 8
 private const val HISTORY_CONTENT_PB = 24
 private const val HISTORY_ROW_SPACING = 10
 private const val HISTORY_EMPTY_SPACING = 12
+private const val HISTORY_FILTER_DROPDOWN_GAP = 8
 
 @Composable
 internal fun HistoryScreenContent(
@@ -84,6 +101,8 @@ internal fun HistoryScreenContent(
     onClearPeriodFilter: () -> Unit = {},
     onAuthorSelected: (String?) -> Unit = {},
     onClearAuthorFilter: () -> Unit = {},
+    onCategorySelected: (String?) -> Unit = {},
+    onClearCategoryFilter: () -> Unit = {},
 ) {
     val pageBg = KeuTrackTheme.contentColors.pageColor
     val semantic = KeuTrackTheme.semanticColors
@@ -171,18 +190,38 @@ internal fun HistoryScreenContent(
                             top = HISTORY_CONTENT_PT.dp,
                         ),
                 )
-                if (uiState.authorOptions.isNotEmpty()) {
-                    HistoryAuthorBar(
-                        options = uiState.authorOptions,
-                        selectedUserId = uiState.authorUserId,
-                        onAuthorSelected = onAuthorSelected,
+                val showCategoryFilter = uiState.categoryOptions.isNotEmpty()
+                val showAuthorFilter = uiState.authorOptions.isNotEmpty()
+                if (showCategoryFilter || showAuthorFilter) {
+                    Row(
                         modifier =
-                            Modifier.padding(
-                                start = HISTORY_CONTENT_PH.dp,
-                                end = HISTORY_CONTENT_PH.dp,
-                                top = HISTORY_CONTENT_PT.dp,
-                            ),
-                    )
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(
+                                    start = HISTORY_CONTENT_PH.dp,
+                                    end = HISTORY_CONTENT_PH.dp,
+                                    top = HISTORY_CONTENT_PT.dp,
+                                ),
+                        horizontalArrangement = Arrangement.spacedBy(HISTORY_FILTER_DROPDOWN_GAP.dp),
+                        verticalAlignment = Alignment.Top,
+                    ) {
+                        if (showCategoryFilter) {
+                            HistoryCategoryBar(
+                                options = uiState.categoryOptions,
+                                selectedCategoryKey = uiState.categoryKey,
+                                onCategorySelected = onCategorySelected,
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                        if (showAuthorFilter) {
+                            HistoryAuthorBar(
+                                options = uiState.authorOptions,
+                                selectedUserId = uiState.authorUserId,
+                                onAuthorSelected = onAuthorSelected,
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                    }
                 }
                 if (!uiState.isLoading) {
                     HistoryPeriodTotalsRow(
@@ -218,6 +257,7 @@ internal fun HistoryScreenContent(
                             onAddTransaction = onAddTransaction,
                             onClearPeriodFilter = onClearPeriodFilter,
                             onClearAuthorFilter = onClearAuthorFilter,
+                            onClearCategoryFilter = onClearCategoryFilter,
                             modifier = Modifier.weight(1f).fillMaxWidth(),
                         )
                     }
@@ -314,12 +354,15 @@ private fun HistoryEmptyContent(
     onAddTransaction: () -> Unit,
     onClearPeriodFilter: () -> Unit,
     onClearAuthorFilter: () -> Unit,
+    onClearCategoryFilter: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val typography = KeuTrackTheme.typography
     val textColors = KeuTrackTheme.textColors
     val copy = historyEmptyCopy(uiState, emptyTitle, emptyBody)
-    val hasFilterCta = copy.showClearPeriod || copy.showClearAuthor
+    val hasFilterCta = copy.showClearPeriod || copy.showClearAuthor || copy.showClearCategory
+    val firstClearTop = (HISTORY_EMPTY_SPACING * 2).dp
+    val nextClearTop = HISTORY_EMPTY_SPACING.dp
     Column(
         modifier = modifier.padding(horizontal = HISTORY_CONTENT_PH.dp),
         verticalArrangement = Arrangement.Center,
@@ -345,7 +388,17 @@ private fun HistoryEmptyContent(
                 modifier =
                     Modifier
                         .fillMaxWidth()
-                        .padding(top = (HISTORY_EMPTY_SPACING * 2).dp),
+                        .padding(top = firstClearTop),
+            )
+        }
+        if (copy.showClearCategory) {
+            KeuTrackButton(
+                text = HISTORY_CLEAR_CATEGORY_CTA,
+                onClick = onClearCategoryFilter,
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(top = if (copy.showClearPeriod) nextClearTop else firstClearTop),
             )
         }
         if (copy.showClearAuthor) {
@@ -356,11 +409,12 @@ private fun HistoryEmptyContent(
                     Modifier
                         .fillMaxWidth()
                         .padding(
-                            top = if (copy.showClearPeriod) {
-                                HISTORY_EMPTY_SPACING.dp
-                            } else {
-                                (HISTORY_EMPTY_SPACING * 2).dp
-                            },
+                            top =
+                                if (copy.showClearPeriod || copy.showClearCategory) {
+                                    nextClearTop
+                                } else {
+                                    firstClearTop
+                                },
                         ),
             )
         }
@@ -387,6 +441,7 @@ private data class HistoryEmptyCopy(
     val body: String,
     val showClearPeriod: Boolean,
     val showClearAuthor: Boolean,
+    val showClearCategory: Boolean,
 )
 
 private fun historyEmptyCopy(
@@ -396,14 +451,49 @@ private fun historyEmptyCopy(
 ): HistoryEmptyCopy {
     val period = uiState.hasActivePeriodFilter
     val author = uiState.hasActiveAuthorFilter
-    val label = uiState.selectedAuthorLabel
+    val category = uiState.hasActiveCategoryFilter
+    val authorLabel = uiState.selectedAuthorLabel
+    val categoryLabel = uiState.selectedCategoryLabel
     return when {
+        category && author && period ->
+            HistoryEmptyCopy(
+                title = HISTORY_CATEGORY_AUTHOR_PERIOD_EMPTY_TITLE.format(authorLabel, categoryLabel),
+                body = HISTORY_CATEGORY_AUTHOR_PERIOD_EMPTY_BODY,
+                showClearPeriod = true,
+                showClearAuthor = true,
+                showClearCategory = true,
+            )
+        category && author ->
+            HistoryEmptyCopy(
+                title = HISTORY_CATEGORY_AUTHOR_EMPTY_TITLE.format(authorLabel, categoryLabel),
+                body = HISTORY_CATEGORY_AUTHOR_EMPTY_BODY,
+                showClearPeriod = false,
+                showClearAuthor = true,
+                showClearCategory = true,
+            )
+        category && period ->
+            HistoryEmptyCopy(
+                title = HISTORY_CATEGORY_PERIOD_EMPTY_TITLE.format(categoryLabel),
+                body = HISTORY_CATEGORY_PERIOD_EMPTY_BODY,
+                showClearPeriod = true,
+                showClearAuthor = false,
+                showClearCategory = true,
+            )
+        category ->
+            HistoryEmptyCopy(
+                title = HISTORY_CATEGORY_EMPTY_TITLE.format(categoryLabel),
+                body = HISTORY_CATEGORY_EMPTY_BODY,
+                showClearPeriod = false,
+                showClearAuthor = false,
+                showClearCategory = true,
+            )
         period && author ->
             HistoryEmptyCopy(
-                title = HISTORY_AUTHOR_PERIOD_EMPTY_TITLE.format(label),
+                title = HISTORY_AUTHOR_PERIOD_EMPTY_TITLE.format(authorLabel),
                 body = HISTORY_AUTHOR_PERIOD_EMPTY_BODY,
                 showClearPeriod = true,
                 showClearAuthor = true,
+                showClearCategory = false,
             )
         period ->
             HistoryEmptyCopy(
@@ -411,13 +501,15 @@ private fun historyEmptyCopy(
                 body = HISTORY_FILTERED_EMPTY_BODY,
                 showClearPeriod = true,
                 showClearAuthor = false,
+                showClearCategory = false,
             )
         author ->
             HistoryEmptyCopy(
-                title = HISTORY_AUTHOR_EMPTY_TITLE.format(label),
+                title = HISTORY_AUTHOR_EMPTY_TITLE.format(authorLabel),
                 body = HISTORY_AUTHOR_EMPTY_BODY,
                 showClearPeriod = false,
                 showClearAuthor = true,
+                showClearCategory = false,
             )
         else ->
             HistoryEmptyCopy(
@@ -425,9 +517,19 @@ private fun historyEmptyCopy(
                 body = emptyBody,
                 showClearPeriod = false,
                 showClearAuthor = false,
+                showClearCategory = false,
             )
     }
 }
+
+internal fun previewCategoryOptions(): List<HistoryCategoryOption> =
+    listOf(
+        HistoryCategoryOption(key = null, label = "Semua"),
+        HistoryCategoryOption(key = "default:cat_makanan", label = "Makanan"),
+        HistoryCategoryOption(key = "default:cat_transport", label = "Transport"),
+        HistoryCategoryOption(key = "default:cat_gaji", label = "Gaji"),
+        HistoryCategoryOption(key = "custom:expense:kopi", label = "Kopi"),
+    )
 
 internal fun previewAuthorOptions(): List<HistoryAuthorOption> =
     listOf(

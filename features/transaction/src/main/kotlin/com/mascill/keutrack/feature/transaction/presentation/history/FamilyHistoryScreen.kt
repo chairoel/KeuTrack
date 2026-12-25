@@ -27,6 +27,8 @@ fun FamilyHistoryScreen(
     onClearPeriodFilter: () -> Unit = {},
     onAuthorSelected: (String?) -> Unit = {},
     onClearAuthorFilter: () -> Unit = {},
+    onCategorySelected: (String?) -> Unit = {},
+    onClearCategoryFilter: () -> Unit = {},
 ) {
     HistoryScreenContent(
         uiState = uiState,
@@ -43,6 +45,8 @@ fun FamilyHistoryScreen(
         onClearPeriodFilter = onClearPeriodFilter,
         onAuthorSelected = onAuthorSelected,
         onClearAuthorFilter = onClearAuthorFilter,
+        onCategorySelected = onCategorySelected,
+        onClearCategoryFilter = onClearCategoryFilter,
     )
 }
 
@@ -59,6 +63,7 @@ private fun FamilyHistoryScreenPreview() {
                     incomeTotal = 5_500_000L,
                     expenseTotal = 205_000L,
                     authorOptions = previewAuthorOptions(),
+                    categoryOptions = previewCategoryOptions(),
                 ),
             onBack = {},
             onAddTransaction = {},
@@ -83,6 +88,7 @@ private fun FamilyHistoryScreenDarkPreview() {
                     incomeTotal = 5_500_000L,
                     expenseTotal = 205_000L,
                     authorOptions = previewAuthorOptions(),
+                    categoryOptions = previewCategoryOptions(),
                 ),
             onBack = {},
             onAddTransaction = {},

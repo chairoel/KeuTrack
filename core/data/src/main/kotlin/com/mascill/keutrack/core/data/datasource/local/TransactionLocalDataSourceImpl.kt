@@ -33,17 +33,22 @@ class TransactionLocalDataSourceImpl @Inject constructor(
         endMs: Long?,
         limit: Int,
         userId: String?,
-    ): Flow<List<TransactionEntity>> =
-        transactionDao.observeFiltered(
+        categoryIds: List<String>,
+    ): Flow<List<TransactionEntity>> {
+        val ids = mergedCategoryIds(categoryId, categoryIds)
+        return transactionDao.observeFiltered(
             walletId = walletId,
             familyId = familyId,
             type = type,
-            categoryId = categoryId,
+            categoryId = null,
             startMs = startMs,
             endMs = endMs,
             limit = limit,
             userId = userId,
+            categoryIdsEmpty = if (ids.isEmpty()) 1 else 0,
+            categoryIds = ids.ifEmpty { UNUSED_CATEGORY_IDS },
         )
+    }
 
     override fun observeRecent(limit: Int): Flow<List<TransactionEntity>> =
         transactionDao.observeRecent(limit)
@@ -54,14 +59,19 @@ class TransactionLocalDataSourceImpl @Inject constructor(
         startMs: Long?,
         endMs: Long?,
         userId: String?,
-    ): Flow<List<AmountByTypeRow>> =
-        transactionDao.observeSumsByType(
+        categoryIds: List<String>,
+    ): Flow<List<AmountByTypeRow>> {
+        val ids = mergedCategoryIds(categoryId = null, categoryIds = categoryIds)
+        return transactionDao.observeSumsByType(
             walletId = walletId,
             familyId = familyId,
             startMs = startMs,
             endMs = endMs,
             userId = userId,
+            categoryIdsEmpty = if (ids.isEmpty()) 1 else 0,
+            categoryIds = ids.ifEmpty { UNUSED_CATEGORY_IDS },
         )
+    }
 
     override suspend fun getById(id: String): TransactionEntity? =
         transactionDao.getById(id)
@@ -223,5 +233,15 @@ class TransactionLocalDataSourceImpl @Inject constructor(
             delta = delta,
             syncStatus = SyncStatus.PENDING.name,
         )
+    }
+
+    private companion object {
+        val UNUSED_CATEGORY_IDS = listOf("")
+
+        fun mergedCategoryIds(categoryId: String?, categoryIds: List<String>): List<String> {
+            val fromList = categoryIds.map { it.trim() }.filter { it.isNotBlank() }
+            val single = categoryId?.trim()?.takeIf { it.isNotBlank() }
+            return (fromList + listOfNotNull(single)).distinct()
+        }
     }
 }
