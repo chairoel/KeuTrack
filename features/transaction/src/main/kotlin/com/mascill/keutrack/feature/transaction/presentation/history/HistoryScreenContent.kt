@@ -1,6 +1,5 @@
 package com.mascill.keutrack.feature.transaction.presentation.history
 
-import android.content.res.Configuration
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,7 +27,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.mascill.keutrack.core.designsystem.component.KeuTrackButton
 import com.mascill.keutrack.core.designsystem.component.KeuTrackTopBar
@@ -45,27 +43,11 @@ import com.mascill.keutrack.feature.transaction.presentation.components.SwipeRev
 import com.mascill.keutrack.feature.transaction.presentation.components.TransactionHistoryRow
 import com.mascill.keutrack.feature.transaction.presentation.model.HistoryAuthorOption
 import com.mascill.keutrack.feature.transaction.presentation.model.HistoryPeriodPreset
-import com.mascill.keutrack.feature.transaction.presentation.model.HistoryScope
 import com.mascill.keutrack.feature.transaction.presentation.model.HistoryUIState
 import com.mascill.keutrack.feature.transaction.presentation.model.TransactionCategoryIcon
 import com.mascill.keutrack.feature.transaction.presentation.model.TransactionRowUi
 import java.time.LocalDate
 
-private const val HISTORY_TITLE = "Riwayat"
-private const val HISTORY_PERSONAL_TITLE = "Riwayat Personal"
-private const val HISTORY_FAMILY_TITLE = "Riwayat Keluarga"
-private const val HISTORY_WALLET_TITLE_PREFIX = "Riwayat "
-private const val HISTORY_EMPTY_TITLE = "Belum ada transaksi"
-private const val HISTORY_EMPTY_BODY = "Catat pemasukan atau pengeluaran pertamamu."
-private const val HISTORY_PERSONAL_EMPTY_TITLE = "Belum ada transaksi personal"
-private const val HISTORY_PERSONAL_EMPTY_BODY =
-    "Belum ada transaksi di dompet personal. Gunakan tombol di bawah untuk menambah transaksi."
-private const val HISTORY_FAMILY_EMPTY_TITLE = "Belum ada transaksi keluarga"
-private const val HISTORY_FAMILY_EMPTY_BODY =
-    "Belum ada transaksi di dompet keluarga. Gunakan tombol di bawah untuk menambah transaksi bersama."
-private const val HISTORY_WALLET_EMPTY_TITLE = "Belum ada transaksi di wallet ini"
-private const val HISTORY_WALLET_EMPTY_BODY =
-    "Belum ada transaksi di wallet ini. Gunakan tombol di bawah untuk menambah transaksi."
 private const val HISTORY_FILTERED_EMPTY_TITLE = "Tidak ada transaksi di periode ini"
 private const val HISTORY_FILTERED_EMPTY_BODY = "Coba ubah filter tanggal."
 private const val HISTORY_FILTERED_EMPTY_CTA = "Ubah ke Semua"
@@ -86,8 +68,11 @@ private const val HISTORY_ROW_SPACING = 10
 private const val HISTORY_EMPTY_SPACING = 12
 
 @Composable
-fun TransactionHistoryScreen(
+internal fun HistoryScreenContent(
     uiState: HistoryUIState,
+    title: String,
+    emptyTitle: String,
+    emptyBody: String,
     onBack: () -> Unit,
     onAddTransaction: () -> Unit,
     onTransactionClick: (String) -> Unit = {},
@@ -101,8 +86,6 @@ fun TransactionHistoryScreen(
 ) {
     val pageBg = KeuTrackTheme.contentColors.pageColor
     val semantic = KeuTrackTheme.semanticColors
-    val typography = KeuTrackTheme.typography
-    val textColors = KeuTrackTheme.textColors
     val today = LocalDate.now()
     var showCustomRangePicker by remember { mutableStateOf(false) }
     var revealedId by remember { mutableStateOf<String?>(null) }
@@ -136,7 +119,7 @@ fun TransactionHistoryScreen(
                     elevation = HISTORY_TOP_BAR_ELEVATION.dp,
                 ) {
                     KeuTrackTopBar(
-                        title = historyTitle(uiState),
+                        title = title,
                         modifier =
                             Modifier
                                 .fillMaxWidth()
@@ -227,6 +210,8 @@ fun TransactionHistoryScreen(
                     uiState.items.isEmpty() -> {
                         HistoryEmptyContent(
                             uiState = uiState,
+                            emptyTitle = emptyTitle,
+                            emptyBody = emptyBody,
                             onAddTransaction = onAddTransaction,
                             onClearPeriodFilter = onClearPeriodFilter,
                             onClearAuthorFilter = onClearAuthorFilter,
@@ -309,6 +294,8 @@ fun TransactionHistoryScreen(
 @Composable
 private fun HistoryEmptyContent(
     uiState: HistoryUIState,
+    emptyTitle: String,
+    emptyBody: String,
     onAddTransaction: () -> Unit,
     onClearPeriodFilter: () -> Unit,
     onClearAuthorFilter: () -> Unit,
@@ -316,7 +303,7 @@ private fun HistoryEmptyContent(
 ) {
     val typography = KeuTrackTheme.typography
     val textColors = KeuTrackTheme.textColors
-    val copy = historyEmptyCopy(uiState)
+    val copy = historyEmptyCopy(uiState, emptyTitle, emptyBody)
     val hasFilterCta = copy.showClearPeriod || copy.showClearAuthor
     Column(
         modifier = modifier.padding(horizontal = HISTORY_CONTENT_PH.dp),
@@ -387,7 +374,11 @@ private data class HistoryEmptyCopy(
     val showClearAuthor: Boolean,
 )
 
-private fun historyEmptyCopy(uiState: HistoryUIState): HistoryEmptyCopy {
+private fun historyEmptyCopy(
+    uiState: HistoryUIState,
+    emptyTitle: String,
+    emptyBody: String,
+): HistoryEmptyCopy {
     val period = uiState.hasActivePeriodFilter
     val author = uiState.hasActiveAuthorFilter
     val label = uiState.selectedAuthorLabel
@@ -415,152 +406,15 @@ private fun historyEmptyCopy(uiState: HistoryUIState): HistoryEmptyCopy {
             )
         else ->
             HistoryEmptyCopy(
-                title = historyEmptyTitle(uiState.scope),
-                body = historyEmptyBody(uiState.scope),
+                title = emptyTitle,
+                body = emptyBody,
                 showClearPeriod = false,
                 showClearAuthor = false,
             )
     }
 }
 
-@Preview(showBackground = true)
-@Composable
-private fun TransactionHistoryScreenPreview() {
-    KeuTrackTheme(darkTheme = false) {
-        TransactionHistoryScreen(
-            uiState =
-                HistoryUIState(
-                    isLoading = false,
-                    items = previewHistoryItems(),
-                    incomeTotal = 5_500_000L,
-                    expenseTotal = 125_000L,
-                ),
-            onBack = {},
-            onAddTransaction = {},
-        )
-    }
-}
-
-@Preview(
-    name = "History — Dark",
-    showBackground = true,
-    uiMode = Configuration.UI_MODE_NIGHT_YES,
-)
-@Composable
-private fun TransactionHistoryScreenDarkPreview() {
-    KeuTrackTheme(darkTheme = true) {
-        TransactionHistoryScreen(
-            uiState =
-                HistoryUIState(
-                    isLoading = false,
-                    items = previewHistoryItems(),
-                    incomeTotal = 5_500_000L,
-                    expenseTotal = 125_000L,
-                ),
-            onBack = {},
-            onAddTransaction = {},
-        )
-    }
-}
-
-@Preview(showBackground = true, name = "History — Empty")
-@Composable
-private fun TransactionHistoryEmptyPreview() {
-    KeuTrackTheme {
-        TransactionHistoryScreen(
-            uiState = HistoryUIState(isLoading = false),
-            onBack = {},
-            onAddTransaction = {},
-        )
-    }
-}
-
-@Preview(showBackground = true, name = "History — Empty filtered")
-@Composable
-private fun TransactionHistoryEmptyFilteredPreview() {
-    KeuTrackTheme {
-        TransactionHistoryScreen(
-            uiState =
-                HistoryUIState(
-                    isLoading = false,
-                    periodPreset = HistoryPeriodPreset.Last7Days,
-                    periodSummaryLabel = "7 hari",
-                    hasActivePeriodFilter = true,
-                ),
-            onBack = {},
-            onAddTransaction = {},
-        )
-    }
-}
-
-@Preview(showBackground = true, name = "History — Family authors")
-@Composable
-private fun TransactionHistoryFamilyAuthorPreview() {
-    KeuTrackTheme {
-        TransactionHistoryScreen(
-            uiState =
-                HistoryUIState(
-                    isLoading = false,
-                    items = previewHistoryItems(),
-                    scope = HistoryScope.Family,
-                    incomeTotal = 5_500_000L,
-                    expenseTotal = 205_000L,
-                    authorUserId = "user-2",
-                    authorOptions = previewAuthorOptions(),
-                    hasActiveAuthorFilter = true,
-                ),
-            onBack = {},
-            onAddTransaction = {},
-        )
-    }
-}
-
-@Preview(showBackground = true, name = "History — Empty author filter")
-@Composable
-private fun TransactionHistoryEmptyAuthorPreview() {
-    KeuTrackTheme {
-        TransactionHistoryScreen(
-            uiState =
-                HistoryUIState(
-                    isLoading = false,
-                    scope = HistoryScope.Family,
-                    authorUserId = "user-2",
-                    authorOptions = previewAuthorOptions(),
-                    hasActiveAuthorFilter = true,
-                ),
-            onBack = {},
-            onAddTransaction = {},
-        )
-    }
-}
-
-private fun historyTitle(uiState: HistoryUIState): String =
-    when (uiState.scope) {
-        HistoryScope.All -> HISTORY_TITLE
-        HistoryScope.Personal -> HISTORY_PERSONAL_TITLE
-        HistoryScope.Family -> HISTORY_FAMILY_TITLE
-        HistoryScope.Wallet ->
-            uiState.walletName.takeIf { it.isNotBlank() }?.let { HISTORY_WALLET_TITLE_PREFIX + it }
-                ?: HISTORY_TITLE
-    }
-
-private fun historyEmptyTitle(scope: HistoryScope): String =
-    when (scope) {
-        HistoryScope.All -> HISTORY_EMPTY_TITLE
-        HistoryScope.Personal -> HISTORY_PERSONAL_EMPTY_TITLE
-        HistoryScope.Family -> HISTORY_FAMILY_EMPTY_TITLE
-        HistoryScope.Wallet -> HISTORY_WALLET_EMPTY_TITLE
-    }
-
-private fun historyEmptyBody(scope: HistoryScope): String =
-    when (scope) {
-        HistoryScope.All -> HISTORY_EMPTY_BODY
-        HistoryScope.Personal -> HISTORY_PERSONAL_EMPTY_BODY
-        HistoryScope.Family -> HISTORY_FAMILY_EMPTY_BODY
-        HistoryScope.Wallet -> HISTORY_WALLET_EMPTY_BODY
-    }
-
-private fun previewAuthorOptions(): List<HistoryAuthorOption> =
+internal fun previewAuthorOptions(): List<HistoryAuthorOption> =
     listOf(
         HistoryAuthorOption(userId = null, label = "Semua"),
         HistoryAuthorOption(userId = "user-1", label = "Saya"),
@@ -568,7 +422,7 @@ private fun previewAuthorOptions(): List<HistoryAuthorOption> =
         HistoryAuthorOption(userId = "user-3", label = "Siti"),
     )
 
-private fun previewHistoryItems(): List<TransactionRowUi> =
+internal fun previewHistoryItems(): List<TransactionRowUi> =
     listOf(
         TransactionRowUi(
             id = "1",

@@ -6,7 +6,10 @@ import androidx.navigation.NavOptions
 import androidx.navigation.compose.composable
 import androidx.navigation.navDeepLink
 import com.mascill.keutrack.feature.transaction.presentation.NewEntryRouting
-import com.mascill.keutrack.feature.transaction.presentation.history.TransactionHistoryRouting
+import com.mascill.keutrack.feature.transaction.presentation.history.AllHistoryRouting
+import com.mascill.keutrack.feature.transaction.presentation.history.FamilyHistoryRouting
+import com.mascill.keutrack.feature.transaction.presentation.history.PersonalHistoryRouting
+import com.mascill.keutrack.feature.transaction.presentation.history.WalletHistoryRouting
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -16,7 +19,21 @@ data class TransactionRoute(val transactionId: String? = null)
 data class TransactionHistoryRoute(
     val familyOnly: Boolean = false,
     val personalOnly: Boolean = false,
-    val walletId: String? = null,
+)
+
+@Serializable
+data class PersonalHistoryRoute(
+    val personalOnly: Boolean = true,
+)
+
+@Serializable
+data class FamilyHistoryRoute(
+    val familyOnly: Boolean = true,
+)
+
+@Serializable
+data class WalletHistoryRoute(
+    val walletId: String,
 )
 
 object TransactionDeepLinks {
@@ -32,18 +49,21 @@ fun NavController.navigateToTransaction(
 ) = navigate(route = TransactionRoute(transactionId = transactionId), navOptions = navOptions)
 
 fun NavController.navigateToTransactionHistory(
-    familyOnly: Boolean = false,
-    personalOnly: Boolean = false,
-    walletId: String? = null,
     navOptions: NavOptions? = null,
-) = navigate(
-    route = TransactionHistoryRoute(
-        familyOnly = familyOnly,
-        personalOnly = personalOnly,
-        walletId = walletId,
-    ),
-    navOptions = navOptions,
-)
+) = navigate(route = TransactionHistoryRoute(), navOptions = navOptions)
+
+fun NavController.navigateToPersonalHistory(
+    navOptions: NavOptions? = null,
+) = navigate(route = PersonalHistoryRoute(), navOptions = navOptions)
+
+fun NavController.navigateToFamilyHistory(
+    navOptions: NavOptions? = null,
+) = navigate(route = FamilyHistoryRoute(), navOptions = navOptions)
+
+fun NavController.navigateToWalletHistory(
+    walletId: String,
+    navOptions: NavOptions? = null,
+) = navigate(route = WalletHistoryRoute(walletId = walletId), navOptions = navOptions)
 
 fun NavGraphBuilder.transactionGraph(
     onBack: () -> Unit,
@@ -63,7 +83,28 @@ fun NavGraphBuilder.transactionGraph(
             navDeepLink { uriPattern = TransactionDeepLinks.HISTORY },
         ),
     ) {
-        TransactionHistoryRouting(
+        AllHistoryRouting(
+            onBack = onBack,
+            onAddTransaction = onAddTransaction,
+            onTransactionClick = onEditTransaction,
+        )
+    }
+    composable<PersonalHistoryRoute> {
+        PersonalHistoryRouting(
+            onBack = onBack,
+            onAddTransaction = onAddTransaction,
+            onTransactionClick = onEditTransaction,
+        )
+    }
+    composable<FamilyHistoryRoute> {
+        FamilyHistoryRouting(
+            onBack = onBack,
+            onAddTransaction = onAddTransaction,
+            onTransactionClick = onEditTransaction,
+        )
+    }
+    composable<WalletHistoryRoute> {
+        WalletHistoryRouting(
             onBack = onBack,
             onAddTransaction = onAddTransaction,
             onTransactionClick = onEditTransaction,
