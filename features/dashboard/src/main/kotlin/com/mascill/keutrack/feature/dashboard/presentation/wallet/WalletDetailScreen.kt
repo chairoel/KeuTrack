@@ -2,6 +2,7 @@ package com.mascill.keutrack.feature.dashboard.presentation.wallet
 
 import android.content.res.Configuration
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,6 +18,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.CircularProgressIndicator
 import androidx.compose.material.DropdownMenu
@@ -39,6 +41,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.tooling.preview.Preview
@@ -66,9 +70,18 @@ private const val DETAIL_MANAGE_CATEGORIES = "Kelola kategori"
 private const val DETAIL_RENAME = "Rename wallet"
 private const val DETAIL_ARCHIVE = "Arsipkan wallet"
 private const val DETAIL_BUDGET_TITLE = "Budget wallet"
-private const val DETAIL_BUDGET_ADJUST = "Atur budget wallet"
-private const val DETAIL_BUDGET_EMPTY = "Belum ada target di wallet ini."
+private const val DETAIL_BUDGET_ADJUST = "Atur"
+private const val DETAIL_BUDGET_EMPTY =
+    "Belum ada pengeluaran per kategori. Catat transaksi, atau atur target dulu."
+private const val DETAIL_BUDGET_EMPTY_CTA = "Atur target"
 private const val DETAIL_BUDGET_SPENT_CAP = " / "
+private const val DETAIL_BUDGET_SECTION_PH = 24
+private const val DETAIL_BUDGET_SECTION_PV = 24
+private const val DETAIL_BUDGET_ROW_SPACING = 24
+private const val DETAIL_BUDGET_ROW_INNER = 8
+private const val DETAIL_BUDGET_FOOTNOTE_PT = 4
+private const val DETAIL_BUDGET_MUTED_ALPHA = 0.8f
+private const val DETAIL_BUDGET_DEFAULT_BAR_COLOR = "#78909C"
 private const val DETAIL_MENU_ICON = 20
 private const val DETAIL_MENU_ICON_GAP = 12
 
@@ -293,42 +306,77 @@ private fun WalletBudgetSection(
     onAdjustClick: () -> Unit,
     onRowClick: (String) -> Unit,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    val semantic = KeuTrackTheme.semanticColors
+    val shapes = KeuTrackTheme.shapeTokens
+    val effects = KeuTrackTheme.effectTokens
+    val typography = KeuTrackTheme.typography
+    val textColors = KeuTrackTheme.textColors
+    val shape = RoundedCornerShape(shapes.radiusXl)
+
+    Column(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .clip(shape)
+                .border(
+                    width = effects.ghostBorderWidth,
+                    color = effects.ghostBorderColor,
+                    shape = shape,
+                )
+                .background(semantic.surfaceContainerLow)
+                .padding(
+                    horizontal = DETAIL_BUDGET_SECTION_PH.dp,
+                    vertical = DETAIL_BUDGET_SECTION_PV.dp,
+                ),
+    ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Text(
                 text = DETAIL_BUDGET_TITLE,
-                style = KeuTrackTheme.typography.headingBold20,
-                color = KeuTrackTheme.textColors.title,
+                style = typography.headingBold20,
+                color = textColors.title,
             )
-        }
-        if (rows.isEmpty()) {
-            Text(
-                text = DETAIL_BUDGET_EMPTY,
-                style = KeuTrackTheme.typography.bodyRegular14,
-                color = KeuTrackTheme.textColors.body,
-            )
-        } else {
-            rows.forEach { row ->
-                WalletBudgetRow(
-                    row = row,
-                    onClick = if (canEdit) {
-                        { onRowClick(row.categoryId) }
-                    } else {
-                        null
-                    },
+            if (canEdit) {
+                Text(
+                    text = DETAIL_BUDGET_ADJUST,
+                    style = typography.bodyBold16,
+                    color = semantic.primary,
+                    modifier = Modifier.clickable(onClick = onAdjustClick),
                 )
             }
         }
-        if (canEdit) {
-            KeuTrackButton(
-                text = DETAIL_BUDGET_ADJUST,
-                onClick = onAdjustClick,
-                style = KeuTrackButtonStyle.Secondary,
-                modifier = Modifier.fillMaxWidth(),
+        Spacer(modifier = Modifier.height(DETAIL_BUDGET_ROW_SPACING.dp))
+        if (rows.isEmpty()) {
+            Text(
+                text = DETAIL_BUDGET_EMPTY,
+                style = typography.bodyRegular14,
+                color = semantic.onSurfaceVariant,
             )
+            if (canEdit) {
+                Spacer(modifier = Modifier.height(DETAIL_BUDGET_ROW_SPACING.dp))
+                KeuTrackButton(
+                    text = DETAIL_BUDGET_EMPTY_CTA,
+                    onClick = onAdjustClick,
+                    style = KeuTrackButtonStyle.Secondary,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        } else {
+            Column(verticalArrangement = Arrangement.spacedBy(DETAIL_BUDGET_ROW_SPACING.dp)) {
+                rows.forEach { row ->
+                    WalletBudgetRow(
+                        row = row,
+                        onClick = if (canEdit) {
+                            { onRowClick(row.categoryId) }
+                        } else {
+                            null
+                        },
+                    )
+                }
+            }
         }
     }
 }
@@ -339,6 +387,8 @@ private fun WalletBudgetRow(
     onClick: (() -> Unit)?,
 ) {
     val semantic = KeuTrackTheme.semanticColors
+    val typography = KeuTrackTheme.typography
+    val textColors = KeuTrackTheme.textColors
     val success = KeuTrackTheme.successColors
     val warning = KeuTrackTheme.warningColors
     val footnoteColor =
@@ -355,24 +405,26 @@ private fun WalletBudgetRow(
         modifier =
             Modifier
                 .fillMaxWidth()
-                .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+                .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+                .then(if (row.muted) Modifier.alpha(DETAIL_BUDGET_MUTED_ALPHA) else Modifier),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.Bottom,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Text(
                 text = row.title,
-                style = KeuTrackTheme.typography.bodyBold16,
-                color = KeuTrackTheme.textColors.title,
+                style = typography.bodyBold16,
+                color = textColors.title,
             )
             Text(
                 text = row.spentLabel + DETAIL_BUDGET_SPENT_CAP + row.capLabel,
-                style = KeuTrackTheme.typography.bodyRegular12,
+                style = typography.bodyRegular12,
                 color = semantic.onSurfaceVariant,
             )
         }
+        Spacer(modifier = Modifier.height(DETAIL_BUDGET_ROW_INNER.dp))
         KeuTrackProgressBar(
             progress = row.progress,
             isOverLimit = row.hasLimit && row.tone == WalletBudgetBarTone.Error && row.progress >= 1f,
@@ -382,11 +434,11 @@ private fun WalletBudgetRow(
         row.footnote?.let { note ->
             Text(
                 text = note,
-                style = KeuTrackTheme.typography.bodyBold10,
+                style = typography.bodyBold10,
                 color = footnoteColor,
+                modifier = Modifier.padding(top = DETAIL_BUDGET_FOOTNOTE_PT.dp),
             )
         }
-        Spacer(modifier = Modifier.height(4.dp))
     }
 }
 
@@ -395,7 +447,7 @@ private fun parseBudgetColor(hex: String): Color =
         val normalized = if (hex.startsWith("#")) hex else "#$hex"
         Color(normalized.toColorInt())
     } catch (_: IllegalArgumentException) {
-        Color.Unspecified
+        Color(DETAIL_BUDGET_DEFAULT_BAR_COLOR.toColorInt())
     }
 
 @Preview(showBackground = true, name = "Wallet detail")
@@ -425,8 +477,21 @@ private fun WalletDetailScreenPreview() {
                                 progress = 0.4f,
                                 footnote = "On track — sisa Rp 180.000",
                                 tone = WalletBudgetBarTone.Success,
+                                muted = false,
                                 hasLimit = true,
                                 barColorHex = "#FF7043",
+                            ),
+                            WalletBudgetRowUi(
+                                categoryId = "w-anak_cat_transport",
+                                title = "Transport",
+                                spentLabel = "Rp 80.000",
+                                capLabel = "Rp 200.000",
+                                progress = 0.4f,
+                                footnote = "40% dari pengeluaran wallet",
+                                tone = WalletBudgetBarTone.Neutral,
+                                muted = true,
+                                hasLimit = false,
+                                barColorHex = "#42A5F5",
                             ),
                         ),
                 ),

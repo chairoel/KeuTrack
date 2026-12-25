@@ -17,6 +17,7 @@ data class WalletBudgetRowUi(
     val progress: Float,
     val footnote: String?,
     val tone: WalletBudgetBarTone,
+    val muted: Boolean,
     val hasLimit: Boolean,
     val barColorHex: String,
 )
@@ -131,6 +132,7 @@ internal object WalletBudgetUiMapper {
             progress = rawProgress.coerceIn(0f, 1f),
             footnote = footnote(spent = spent, limit = limit, monthlyTotal = monthlyTotal),
             tone = tone,
+            muted = !hasLimit,
             hasLimit = hasLimit,
             barColorHex = barColorHex,
         )

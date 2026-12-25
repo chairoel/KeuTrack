@@ -43,6 +43,7 @@ class WalletBudgetUiMapperTest {
         assertThat(rows.first().capLabel).isEqualTo("Rp 300.000")
         assertThat(rows.first().tone).isEqualTo(WalletBudgetBarTone.Success)
         assertThat(rows.first().hasLimit).isTrue()
+        assertThat(rows.first().muted).isFalse()
     }
 
     @Test
@@ -57,6 +58,7 @@ class WalletBudgetUiMapperTest {
 
         assertThat(rows.single().title).isEqualTo("Uang Saku")
         assertThat(rows.single().hasLimit).isFalse()
+        assertThat(rows.single().muted).isTrue()
     }
 
     private fun category(id: String, name: String) =
