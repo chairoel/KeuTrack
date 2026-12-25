@@ -230,7 +230,12 @@ fun WalletDetailScreen(
                                     )
                                     if (uiState.walletId.isNotBlank()) {
                                         WalletHistoryChip(
-                                            kind = WalletSummaryCardKind.Family,
+                                            kind =
+                                                if (uiState.isFamilyWallet) {
+                                                    WalletSummaryCardKind.Family
+                                                } else {
+                                                    WalletSummaryCardKind.Personal
+                                                },
                                             onClick = onHistoryClick,
                                         )
                                     }
@@ -257,14 +262,12 @@ fun WalletDetailScreen(
                             }
                         }
 
-                        if (uiState.isFamilyWallet) {
-                            WalletBudgetSection(
-                                rows = uiState.budgetRows,
-                                canEdit = uiState.canEditWalletBudgets,
-                                onAdjustClick = onAdjustWalletBudgetClick,
-                                onRowClick = onWalletBudgetRowClick,
-                            )
-                        }
+                        WalletBudgetSection(
+                            rows = uiState.budgetRows,
+                            canEdit = uiState.canEditWalletBudgets,
+                            onAdjustClick = onAdjustWalletBudgetClick,
+                            onRowClick = onWalletBudgetRowClick,
+                        )
                     }
                 }
             }

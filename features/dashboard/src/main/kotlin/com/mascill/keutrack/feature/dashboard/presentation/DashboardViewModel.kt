@@ -130,6 +130,7 @@ class DashboardViewModel @Inject constructor(
                         priorNet = periodTotals.prior.netBalance,
                         cycleStartDay = periodTotals.cycleStartDay,
                     ),
+                personalWalletId = walletSummary.personalWallet?.id,
                 familyWallets = DashboardUiMapper.toFamilyWalletRows(walletSummary.familyWallets),
                 isFamilyWalletsExpanded = familyWalletsExpanded,
                 isPersonalBalanceVisible = session.walletUiPreferences.isPersonalBalanceVisible,

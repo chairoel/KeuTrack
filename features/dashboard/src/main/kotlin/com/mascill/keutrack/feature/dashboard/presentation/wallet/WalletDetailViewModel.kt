@@ -416,9 +416,12 @@ class WalletDetailViewModel @Inject constructor(
                 canManageWallet(user, family, wallet)
         val period = PeriodBounds.containing(LocalDate.now(), cycleStartDay)
         val canEditWalletBudgets =
-            isFamily &&
-                !wallet.isArchived &&
-                FamilyRole.fromValue(user?.familyRole.orEmpty()) == FamilyRole.OWNER
+            !wallet.isArchived &&
+                if (isFamily) {
+                    FamilyRole.fromValue(user?.familyRole.orEmpty()) == FamilyRole.OWNER
+                } else {
+                    wallet.ownerId == user?.uid
+                }
         return WalletDetailUIState(
             isLoading = false,
             errorMessage = editorState.errorMessage,
@@ -432,16 +435,12 @@ class WalletDetailViewModel @Inject constructor(
             canManage = canManage,
             canManageCategories = CategoryAccess.canManage(user, wallet),
             budgetRows =
-                if (isFamily) {
-                    WalletBudgetUiMapper.toRows(
-                        walletId = wallet.id,
-                        categories = walletCategories,
-                        budgets = budgets.filter { it.month == period.periodKey },
-                        transactions = transactions,
-                    )
-                } else {
-                    emptyList()
-                },
+                WalletBudgetUiMapper.toRows(
+                    walletId = wallet.id,
+                    categories = walletCategories,
+                    budgets = budgets.filter { it.month == period.periodKey },
+                    transactions = transactions,
+                ),
             budgetCategories = WalletBudgetUiMapper.expenseOptions(walletCategories),
             canEditWalletBudgets = canEditWalletBudgets,
             budgetMonthLabel = PeriodLabels.format(period, cycleStartDay),

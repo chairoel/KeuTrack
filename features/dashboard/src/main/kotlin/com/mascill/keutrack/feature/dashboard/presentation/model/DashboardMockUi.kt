@@ -135,6 +135,7 @@ fun DashboardMockContent.toPreviewUiState(): DashboardUIState =
         familyMemberInitials = listOf("A", "B", "C", "D"),
         familySharedSummary = familySharedSummary,
         monthChangeLabel = personalMonthChangeLabel,
+        personalWalletId = "w-personal",
         familyWallets =
             listOf(
                 DashboardFamilyWalletRowUi(

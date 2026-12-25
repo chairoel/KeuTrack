@@ -6,6 +6,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -29,6 +31,7 @@ import com.mascill.keutrack.core.designsystem.component.snackbar.KeuTrackInlineS
 import com.mascill.keutrack.core.designsystem.format.CurrencyFormat
 import com.mascill.keutrack.core.designsystem.theme.KeuTrackTheme
 import com.mascill.keutrack.feature.dashboard.presentation.components.DashboardTopBar
+import com.mascill.keutrack.feature.dashboard.presentation.components.WalletHistoryChip
 import com.mascill.keutrack.feature.dashboard.presentation.components.WalletSummaryCard
 import com.mascill.keutrack.feature.dashboard.presentation.components.WalletSummaryCardKind
 import com.mascill.keutrack.feature.dashboard.presentation.components.WalletSummaryFamilySharedFooter
@@ -50,6 +53,7 @@ private const val DASH_GREETING_TITLE_PT = 4
 private const val DASH_BALANCE_LABEL_PERSONAL = "Current Balance"
 private const val DASH_BALANCE_LABEL_FAMILY = "Available Shared"
 private const val DASH_ERROR_DISMISS = "Dismiss"
+private const val DASH_PERSONAL_DETAIL_LABEL = "Detail"
 
 /**
  * Dashboard routing — collects ViewModel state and wires navigation callbacks.
@@ -194,8 +198,24 @@ fun DashboardScreen(
                                 onToggleBalanceVisibility = onTogglePersonalBalanceVisibility,
                                 onHistoryClick = onViewAllPersonalHistory,
                             ) {
-                                uiState.monthChangeLabel?.let { label ->
-                                    WalletSummaryPersonalMonthChangeFooter(label)
+                                Row(
+                                    modifier =
+                                        Modifier
+                                            .fillMaxWidth()
+                                            .padding(top = 12.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    uiState.monthChangeLabel?.let { label ->
+                                        WalletSummaryPersonalMonthChangeFooter(label)
+                                    }
+                                    Spacer(modifier = Modifier.weight(1f))
+                                    uiState.personalWalletId?.let { walletId ->
+                                        WalletHistoryChip(
+                                            kind = WalletSummaryCardKind.Personal,
+                                            label = DASH_PERSONAL_DETAIL_LABEL,
+                                            onClick = { onWalletClick(walletId) },
+                                        )
+                                    }
                                 }
                             }
                         }

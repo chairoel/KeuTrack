@@ -62,7 +62,6 @@ private const val WALLET_AVATAR_SIZE = 28
 private const val WALLET_AVATAR_OVERLAP = 14
 private const val WALLET_AVATAR_FILL_ALPHA = 0.35f
 private const val WALLET_AVATAR_BORDER_WIDTH = 1.5
-private const val WALLET_MONTH_CHIP_PT = 12
 private const val WALLET_MONTH_CHIP_SURFACE_ALPHA = 0.35f
 private const val WALLET_MONTH_CHIP_PH = 10
 private const val WALLET_MONTH_CHIP_PV = 6
@@ -330,6 +329,7 @@ private fun WalletVisibilityToggle(
 internal fun WalletHistoryChip(
     kind: WalletSummaryCardKind,
     onClick: () -> Unit,
+    label: String = WALLET_HISTORY_LABEL,
 ) {
     val semantic = KeuTrackTheme.semanticColors
     val typography = KeuTrackTheme.typography
@@ -363,7 +363,7 @@ internal fun WalletHistoryChip(
         horizontalArrangement = Arrangement.spacedBy(WALLET_HISTORY_CHIP_GAP.dp),
     ) {
         Text(
-            text = WALLET_HISTORY_LABEL,
+            text = label,
             style = typography.bodyBold12,
             color = chipContent,
         )
@@ -437,7 +437,10 @@ private fun FamilyWalletAvatarStack(
 
 /** Default footer for personal wallet: month change chip. */
 @Composable
-fun WalletSummaryPersonalMonthChangeFooter(monthChangeLabel: String) {
+fun WalletSummaryPersonalMonthChangeFooter(
+    monthChangeLabel: String,
+    modifier: Modifier = Modifier,
+) {
     val semantic = KeuTrackTheme.semanticColors
     val shapes = KeuTrackTheme.shapeTokens
     val typography = KeuTrackTheme.typography
@@ -445,8 +448,7 @@ fun WalletSummaryPersonalMonthChangeFooter(monthChangeLabel: String) {
 
     Box(
         modifier =
-            Modifier
-                .padding(top = WALLET_MONTH_CHIP_PT.dp)
+            modifier
                 .clip(RoundedCornerShape(shapes.radiusMd))
                 .background(
                     semantic.surfaceContainerHigh.copy(alpha = WALLET_MONTH_CHIP_SURFACE_ALPHA),
