@@ -11,8 +11,6 @@ data class WalletDetailUIState(
     val isFamilyWallet: Boolean = false,
     val isArchived: Boolean = false,
     val canManage: Boolean = false,
-    /** Active categories of this wallet. */
-    val categories: List<CategoryItemUi> = emptyList(),
     val canManageCategories: Boolean = false,
     val budgetRows: List<WalletBudgetRowUi> = emptyList(),
     val budgetCategories: List<WalletBudgetCategoryOption> = emptyList(),

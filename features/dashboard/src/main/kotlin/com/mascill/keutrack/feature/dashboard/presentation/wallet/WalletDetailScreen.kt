@@ -6,20 +6,21 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.CircularProgressIndicator
+import androidx.compose.material.DropdownMenu
+import androidx.compose.material.DropdownMenuItem
 import androidx.compose.material.Icon
 import androidx.compose.material.IconButton
 import androidx.compose.material.Scaffold
@@ -27,16 +28,24 @@ import androidx.compose.material.Surface
 import androidx.compose.material.Text
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.outlined.Archive
+import androidx.compose.material.icons.outlined.Category
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.toColorInt
 import com.mascill.keutrack.core.designsystem.component.KeuTrackButton
 import com.mascill.keutrack.core.designsystem.component.KeuTrackCard
-import com.mascill.keutrack.core.designsystem.component.KeuTrackCategoryChip
 import com.mascill.keutrack.core.designsystem.component.KeuTrackProgressBar
 import com.mascill.keutrack.core.designsystem.component.KeuTrackTopBar
 import com.mascill.keutrack.core.designsystem.component.snackbar.KeuTrackInlineSnackbar
@@ -50,32 +59,35 @@ private const val DETAIL_CONTENT_PH = 20
 private const val DETAIL_CONTENT_PT = 16
 private const val DETAIL_SECTION_SPACING = 16
 private const val DETAIL_BALANCE_LABEL = "Saldo wallet"
-private const val DETAIL_RENAME = "Rename wallet"
-private const val DETAIL_ARCHIVE = "Arsipkan wallet"
 private const val DETAIL_ARCHIVED_NOTE = "Wallet ini sudah diarsipkan."
 private const val DETAIL_ERROR_DISMISS = "Tutup"
-private const val DETAIL_CATEGORIES_TITLE = "Kategori wallet"
+private const val DETAIL_MENU = "Opsi wallet"
 private const val DETAIL_MANAGE_CATEGORIES = "Kelola kategori"
-private const val DETAIL_CHIP_WIDTH = 72
+private const val DETAIL_RENAME = "Rename wallet"
+private const val DETAIL_ARCHIVE = "Arsipkan wallet"
 private const val DETAIL_BUDGET_TITLE = "Budget wallet"
 private const val DETAIL_BUDGET_ADJUST = "Atur budget wallet"
 private const val DETAIL_BUDGET_EMPTY = "Belum ada target di wallet ini."
 private const val DETAIL_BUDGET_SPENT_CAP = " / "
+private const val DETAIL_MENU_ICON = 20
+private const val DETAIL_MENU_ICON_GAP = 12
 
 @Composable
 fun WalletDetailScreen(
     uiState: WalletDetailUIState,
     onBack: () -> Unit,
-    onRenameClick: () -> Unit = {},
-    onArchiveClick: () -> Unit = {},
     onHistoryClick: () -> Unit = {},
     onManageCategoriesClick: () -> Unit = {},
+    onRenameClick: () -> Unit = {},
+    onArchiveClick: () -> Unit = {},
     onAdjustWalletBudgetClick: () -> Unit = {},
     onWalletBudgetRowClick: (String) -> Unit = {},
     onDismissError: () -> Unit = {},
 ) {
     val pageBg = KeuTrackTheme.contentColors.pageColor
     val semantic = KeuTrackTheme.semanticColors
+    var menuExpanded by remember { mutableStateOf(false) }
+    val showMenu = uiState.canManageCategories || uiState.canManage
 
     Box(modifier = Modifier.fillMaxSize()) {
         Scaffold(
@@ -105,13 +117,57 @@ fun WalletDetailScreen(
                                 }
                             },
                             trailing = {
-                                if (uiState.typeLabel.isNotBlank()) {
-                                    Text(
-                                        text = uiState.typeLabel,
-                                        style = KeuTrackTheme.typography.bodyBold12,
-                                        color = KeuTrackTheme.textColors.body,
-                                        modifier = Modifier.padding(end = 12.dp),
-                                    )
+                                if (showMenu) {
+                                    Box {
+                                        IconButton(onClick = { menuExpanded = true }) {
+                                            Icon(
+                                                imageVector = Icons.Filled.MoreVert,
+                                                contentDescription = DETAIL_MENU,
+                                            )
+                                        }
+                                        DropdownMenu(
+                                            expanded = menuExpanded,
+                                            onDismissRequest = { menuExpanded = false },
+                                        ) {
+                                            if (uiState.canManageCategories) {
+                                                DropdownMenuItem(
+                                                    onClick = {
+                                                        menuExpanded = false
+                                                        onManageCategoriesClick()
+                                                    },
+                                                ) {
+                                                    WalletMenuItem(
+                                                        icon = Icons.Outlined.Category,
+                                                        text = DETAIL_MANAGE_CATEGORIES,
+                                                    )
+                                                }
+                                            }
+                                            if (uiState.canManage) {
+                                                DropdownMenuItem(
+                                                    onClick = {
+                                                        menuExpanded = false
+                                                        onRenameClick()
+                                                    },
+                                                ) {
+                                                    WalletMenuItem(
+                                                        icon = Icons.Outlined.Edit,
+                                                        text = DETAIL_RENAME,
+                                                    )
+                                                }
+                                                DropdownMenuItem(
+                                                    onClick = {
+                                                        menuExpanded = false
+                                                        onArchiveClick()
+                                                    },
+                                                ) {
+                                                    WalletMenuItem(
+                                                        icon = Icons.Outlined.Archive,
+                                                        text = DETAIL_ARCHIVE,
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
                                 }
                             },
                         )
@@ -188,35 +244,12 @@ fun WalletDetailScreen(
                             }
                         }
 
-                        if (uiState.categories.isNotEmpty()) {
-                            WalletCategoriesSection(
-                                categories = uiState.categories,
-                                canManage = uiState.canManageCategories,
-                                onManageClick = onManageCategoriesClick,
-                            )
-                        }
-
                         if (uiState.isFamilyWallet) {
                             WalletBudgetSection(
                                 rows = uiState.budgetRows,
                                 canEdit = uiState.canEditWalletBudgets,
                                 onAdjustClick = onAdjustWalletBudgetClick,
                                 onRowClick = onWalletBudgetRowClick,
-                            )
-                        }
-
-                        if (uiState.canManage) {
-                            KeuTrackButton(
-                                text = DETAIL_RENAME,
-                                onClick = onRenameClick,
-                                style = KeuTrackButtonStyle.Secondary,
-                                modifier = Modifier.fillMaxWidth(),
-                            )
-                            KeuTrackButton(
-                                text = DETAIL_ARCHIVE,
-                                onClick = onArchiveClick,
-                                style = KeuTrackButtonStyle.Secondary,
-                                modifier = Modifier.fillMaxWidth(),
                             )
                         }
                     }
@@ -234,44 +267,23 @@ fun WalletDetailScreen(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun WalletCategoriesSection(
-    categories: List<CategoryItemUi>,
-    canManage: Boolean,
-    onManageClick: () -> Unit,
+private fun WalletMenuItem(
+    icon: ImageVector,
+    text: String,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(
-            text = DETAIL_CATEGORIES_TITLE,
-            style = KeuTrackTheme.typography.headingBold20,
-            color = KeuTrackTheme.textColors.title,
-        )
-        FlowRow(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            categories.forEach { category ->
-                KeuTrackCategoryChip(
-                    label = category.name,
-                    selected = false,
-                    onClick = { if (canManage) onManageClick() },
-                    icon = categoryIcon(category.iconKey),
-                    containerColor = categoryColor(category.colorHex),
-                    modifier = Modifier.width(DETAIL_CHIP_WIDTH.dp),
-                )
-            }
-        }
-        if (canManage) {
-            KeuTrackButton(
-                text = DETAIL_MANAGE_CATEGORIES,
-                onClick = onManageClick,
-                style = KeuTrackButtonStyle.Secondary,
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
-    }
+    Icon(
+        imageVector = icon,
+        contentDescription = null,
+        tint = KeuTrackTheme.textColors.title,
+        modifier = Modifier.size(DETAIL_MENU_ICON.dp),
+    )
+    Spacer(modifier = Modifier.width(DETAIL_MENU_ICON_GAP.dp))
+    Text(
+        text = text,
+        style = KeuTrackTheme.typography.bodyRegular14,
+        color = KeuTrackTheme.textColors.title,
+    )
 }
 
 @Composable
@@ -401,7 +413,6 @@ private fun WalletDetailScreenPreview() {
                     subtitle = "Shared · dibuat Sari",
                     isFamilyWallet = true,
                     canManage = true,
-                    categories = previewCategories,
                     canManageCategories = true,
                     canEditWalletBudgets = true,
                     budgetRows =
@@ -443,6 +454,7 @@ private fun WalletDetailScreenDarkPreview() {
                     subtitle = "Shared · dibuat Sari",
                     isFamilyWallet = true,
                     canManage = false,
+                    canManageCategories = true,
                 ),
             onBack = {},
         )

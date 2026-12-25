@@ -25,10 +25,10 @@ fun WalletDetailRouting(
     WalletDetailScreen(
         uiState = uiState,
         onBack = onBack,
-        onRenameClick = viewModel::onRenameClick,
-        onArchiveClick = viewModel::onArchiveClick,
         onHistoryClick = { onHistoryClick(uiState.walletId) },
         onManageCategoriesClick = { onManageCategories(uiState.walletId) },
+        onRenameClick = viewModel::onRenameClick,
+        onArchiveClick = viewModel::onArchiveClick,
         onAdjustWalletBudgetClick = viewModel::onAdjustWalletBudgetClick,
         onWalletBudgetRowClick = viewModel::onWalletBudgetRowClick,
         onDismissError = viewModel::dismissError,

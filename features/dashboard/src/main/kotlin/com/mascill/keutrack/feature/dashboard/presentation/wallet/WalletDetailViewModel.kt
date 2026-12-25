@@ -176,7 +176,13 @@ class WalletDetailViewModel @Inject constructor(
             try {
                 renameFamilyWallet(walletId, editor.value.renameInput)
                     .onSuccess {
-                        editor.update { EditorState() }
+                        editor.update {
+                            it.copy(
+                                showRenameDialog = false,
+                                renameInput = "",
+                                renameError = null,
+                            )
+                        }
                     }
                     .onFailure { e ->
                         editor.update {
@@ -234,6 +240,10 @@ class WalletDetailViewModel @Inject constructor(
                 editor.update { it.copy(isSaving = false) }
             }
         }
+    }
+
+    fun onNavigateBackConsumed() {
+        editor.update { it.copy(navigateBack = false) }
     }
 
     fun onAdjustWalletBudgetClick() {
@@ -365,10 +375,6 @@ class WalletDetailViewModel @Inject constructor(
         editor.update { it.copy(budgetSheet = null) }
     }
 
-    fun onNavigateBackConsumed() {
-        editor.update { it.copy(navigateBack = false) }
-    }
-
     fun dismissError() {
         editor.update { it.copy(errorMessage = null) }
     }
@@ -424,7 +430,6 @@ class WalletDetailViewModel @Inject constructor(
             isFamilyWallet = isFamily,
             isArchived = wallet.isArchived,
             canManage = canManage,
-            categories = walletCategories.toCategoryItems(),
             canManageCategories = CategoryAccess.canManage(user, wallet),
             budgetRows =
                 if (isFamily) {
