@@ -130,6 +130,23 @@ class UpsertWalletBudgetUseCaseTest {
     }
 
     @Test
+    fun `personal wallet owner can set a wallet target`() = runTest {
+        walletRepo.walletsById[WALLET_ID] =
+            familyWallet().copy(
+                familyId = null,
+                name = "Pribadi",
+                type = WalletType.PERSONAL,
+            )
+        userRepo.currentUser.value = owner().copy(familyId = null, familyRole = null)
+
+        val result = useCase(params())
+
+        assertThat(result.isSuccess).isTrue()
+        assertThat(result.getOrNull()?.walletId).isEqualTo(WALLET_ID)
+        assertThat(result.getOrNull()?.familyId).isNull()
+    }
+
+    @Test
     fun `update keeps spent and only changes limit`() = runTest {
         val existing =
             Budget(

@@ -48,21 +48,37 @@ class UpsertWalletBudgetUseCase @Inject constructor(
 
         val user = userRepository.getCurrentUser().first()
             ?: return Result.failure(IllegalStateException("User belum masuk"))
-        val familyId = user.familyId?.takeIf { it.isNotBlank() }
-            ?: return Result.failure(IllegalStateException("Buat atau gabung keluarga dulu"))
-        if (FamilyRole.fromValue(user.familyRole.orEmpty()) != FamilyRole.OWNER) {
-            return Result.failure(
-                IllegalStateException("Hanya pemilik keluarga yang bisa mengatur target"),
-            )
-        }
 
         val wallet = walletRepository.getWalletById(params.walletId)
             ?: return Result.failure(IllegalStateException("Wallet tidak ditemukan"))
-        if (wallet.type != WalletType.FAMILY || wallet.familyId != familyId) {
-            return Result.failure(IllegalStateException("Budget wallet hanya untuk wallet keluarga"))
-        }
         if (wallet.isArchived) {
             return Result.failure(IllegalStateException("Wallet yang diarsipkan tidak bisa diatur targetnya"))
+        }
+
+        val familyId = user.familyId?.takeIf { it.isNotBlank() }
+        when (wallet.type) {
+            WalletType.PERSONAL -> {
+                if (wallet.ownerId != user.uid) {
+                    return Result.failure(
+                        IllegalStateException("Hanya pemilik wallet yang bisa mengatur target"),
+                    )
+                }
+            }
+            WalletType.FAMILY -> {
+                if (familyId == null) {
+                    return Result.failure(IllegalStateException("Buat atau gabung keluarga dulu"))
+                }
+                if (FamilyRole.fromValue(user.familyRole.orEmpty()) != FamilyRole.OWNER) {
+                    return Result.failure(
+                        IllegalStateException("Hanya pemilik keluarga yang bisa mengatur target"),
+                    )
+                }
+                if (wallet.familyId != familyId) {
+                    return Result.failure(
+                        IllegalStateException("Budget wallet hanya untuk wallet keluarga"),
+                    )
+                }
+            }
         }
 
         val category = categoryRepository.getCategoryById(params.categoryId)
@@ -93,7 +109,7 @@ class UpsertWalletBudgetUseCase @Inject constructor(
                     Budget(
                         id = UUID.randomUUID().toString(),
                         userId = user.uid,
-                        familyId = familyId,
+                        familyId = if (wallet.type == WalletType.FAMILY) familyId else null,
                         categoryId = category.id,
                         limit = params.limit,
                         spent = seedSpent(

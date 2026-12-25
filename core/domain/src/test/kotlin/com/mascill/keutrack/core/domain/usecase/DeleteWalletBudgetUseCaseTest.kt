@@ -4,6 +4,8 @@ import com.google.common.truth.Truth.assertThat
 import com.mascill.keutrack.core.domain.model.Budget
 import com.mascill.keutrack.core.domain.model.FamilyRole
 import com.mascill.keutrack.core.domain.model.User
+import com.mascill.keutrack.core.domain.model.Wallet
+import com.mascill.keutrack.core.domain.model.WalletType
 import com.mascill.keutrack.core.domain.repository.BudgetRepository
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -19,11 +21,13 @@ class DeleteWalletBudgetUseCaseTest {
 
     private val userRepo = FakeUserRepository()
     private val budgetRepo = mockk<BudgetRepository>()
-    private val useCase = DeleteWalletBudgetUseCase(userRepo, budgetRepo)
+    private val walletRepo = FakeWalletRepository()
+    private val useCase = DeleteWalletBudgetUseCase(userRepo, budgetRepo, walletRepo)
 
     @Before
     fun setUp() {
         userRepo.currentUser.value = owner()
+        walletRepo.walletsById[WALLET_ID] = familyWallet()
         coEvery { budgetRepo.getBudgetById(BUDGET_ID) } returns walletBudget()
         coEvery { budgetRepo.deleteBudget(any()) } just runs
     }
@@ -77,13 +81,25 @@ class DeleteWalletBudgetUseCaseTest {
             limit = 300_000L,
             spent = 80_000L,
             month = "2026-08",
-            walletId = "w-anak",
+            walletId = WALLET_ID,
             createdAt = Instant.parse("2026-08-01T00:00:00Z"),
+        )
+
+    private fun familyWallet() =
+        Wallet(
+            id = WALLET_ID,
+            ownerId = USER_ID,
+            familyId = FAMILY_ID,
+            name = "Anak",
+            type = WalletType.FAMILY,
+            balance = 0L,
+            createdAt = Instant.parse("2026-01-01T00:00:00Z"),
         )
 
     private companion object {
         const val USER_ID = "user-1"
         const val FAMILY_ID = "fam-1"
+        const val WALLET_ID = "w-anak"
         const val BUDGET_ID = "b-wallet"
     }
 }

@@ -62,6 +62,7 @@ class TransactionRepositoryImplTest {
     fun `addTransaction inserts entity via DAO and enqueues sync`() = runTest {
         val transaction = domainTransaction()
         coEvery { budgetLocal.getByMonthCategoryPersonal(any(), any()) } returns null
+        coEvery { budgetLocal.getByMonthWalletAndCategory(any(), any(), any()) } returns null
         coEvery { summaryLocal.getByPeriod(any(), any()) } returns null
         coEvery { categoryLocal.getById(any()) } returns null
         coEvery { walletLocal.getById(any()) } returns null
@@ -177,6 +178,7 @@ class TransactionRepositoryImplTest {
         coEvery {
             budgetLocal.getByMonthCategoryPersonal(any(), "cat-food")
         } returns personalBudget
+        coEvery { budgetLocal.getByMonthWalletAndCategory(any(), any(), any()) } returns null
         coEvery { summaryLocal.getByPeriod(any(), any()) } returns null
         coEvery { categoryLocal.getById(any()) } returns null
         coEvery { walletLocal.getById(any()) } returns null
@@ -195,6 +197,35 @@ class TransactionRepositoryImplTest {
         }
         coVerify(exactly = 1) { budgetLocal.getByMonthCategoryPersonal(any(), "cat-food") }
         coVerify(exactly = 0) { budgetLocal.getByMonthCategoryAndFamily(any(), any(), any()) }
+    }
+
+    @Test
+    fun `addTransaction personal expense increments wallet budget`() = runTest {
+        val personalBudget = budgetEntity(id = "b-personal", familyId = null)
+        val walletBudget =
+            budgetEntity(id = "b-wallet", familyId = null).copy(walletId = "wallet-1")
+        coEvery {
+            budgetLocal.getByMonthCategoryPersonal(any(), "cat-food")
+        } returns personalBudget
+        coEvery {
+            budgetLocal.getByMonthWalletAndCategory(any(), "wallet-1", "cat-food")
+        } returns walletBudget
+        coEvery { summaryLocal.getByPeriod(any(), any()) } returns null
+        coEvery { categoryLocal.getById(any()) } returns null
+        coEvery { walletLocal.getById(any()) } returns null
+        coEvery { local.applyNewTransactionAtomically(any(), any(), any(), any()) } just runs
+        stubCycleStartDay(1)
+
+        repo.addTransaction(domainTransaction(familyId = null))
+
+        coVerify {
+            local.applyNewTransactionAtomically(
+                transaction = match { it.familyId == null },
+                walletDelta = -15_000L,
+                budgetIdsToIncrement = listOf("b-personal", "b-wallet"),
+                summaryUpsert = any(),
+            )
+        }
     }
 
     @Test

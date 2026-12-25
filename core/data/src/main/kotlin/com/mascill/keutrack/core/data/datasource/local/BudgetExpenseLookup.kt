@@ -8,10 +8,11 @@ import com.mascill.keutrack.core.domain.model.TransactionType
 /**
  * Budgets that an expense should increment or reverse.
  *
- * Personal expenses still match one personal budget. Family expenses may match
+ * Personal expenses match the legacy personal budget (`walletId` null) and the
+ * wallet-scope budget (`walletId` + wallet category id). Family expenses may match
  * both the family-scope budget (`walletId` null, keyed by `defaultKey`) and the
- * wallet-scope budget (`walletId` + wallet category id). Archived wallets match
- * nothing so their spend stays out of active progress.
+ * wallet-scope budget. Archived wallets match nothing so their spend stays out of
+ * active progress.
  */
 internal suspend fun findBudgetsForExpense(
     budgetLocal: BudgetLocalDataSource,
@@ -25,7 +26,14 @@ internal suspend fun findBudgetsForExpense(
     val familyKey = transaction.familyId?.takeIf { it.isNotBlank() }
     if (familyKey == null) {
         val personalKey = DefaultCategories.budgetKey(transaction.categoryId)
-        return listOfNotNull(budgetLocal.getByMonthCategoryPersonal(month, personalKey))
+        return listOfNotNull(
+            budgetLocal.getByMonthCategoryPersonal(month, personalKey),
+            budgetLocal.getByMonthWalletAndCategory(
+                month = month,
+                walletId = transaction.walletId,
+                categoryId = transaction.categoryId,
+            ),
+        ).distinctBy { it.id }
     }
 
     val wallet = walletLocal.getById(transaction.walletId)

@@ -51,7 +51,10 @@ interface BudgetDao {
     @Query(
         """
         SELECT * FROM budgets
-        WHERE month = :month AND categoryId = :categoryId AND familyId IS NULL
+        WHERE month = :month
+          AND categoryId = :categoryId
+          AND familyId IS NULL
+          AND walletId IS NULL
         ORDER BY createdAtEpochMs ASC
         LIMIT 1
         """,
