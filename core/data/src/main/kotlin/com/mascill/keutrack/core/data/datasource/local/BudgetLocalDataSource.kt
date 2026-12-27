@@ -13,6 +13,12 @@ interface BudgetLocalDataSource {
         familyId: String,
     ): BudgetEntity?
 
+    suspend fun getByMonthWalletAndCategory(
+        month: String,
+        walletId: String,
+        categoryId: String,
+    ): BudgetEntity?
+
     suspend fun getByMonthCategoryPersonal(
         month: String,
         categoryId: String,

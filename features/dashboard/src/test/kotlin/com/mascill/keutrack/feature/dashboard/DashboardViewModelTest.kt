@@ -11,6 +11,7 @@ import com.mascill.keutrack.core.domain.model.PeriodPreferences
 import com.mascill.keutrack.core.domain.model.PeriodTotals
 import com.mascill.keutrack.core.domain.usecase.GetPeriodTotalsUseCase
 import com.mascill.keutrack.core.domain.usecase.ObservePeriodPreferencesUseCase
+import com.mascill.keutrack.core.domain.model.Wallet
 import com.mascill.keutrack.core.domain.model.WalletType
 import com.mascill.keutrack.core.domain.model.WalletUiPreferences
 import com.mascill.keutrack.core.domain.usecase.GetWalletSummaryUseCase
@@ -95,6 +96,34 @@ class DashboardViewModelTest {
                 advanceUntilIdle()
                 assertThat(awaitUntil { it.isFamilyWalletsExpanded }.isFamilyWalletsExpanded)
                     .isTrue()
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `personal wallet id is exposed for detail navigation`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            stubHappyPath()
+            every { getWalletSummary() } returns flowOf(
+                WalletSummary(
+                    personalWallet =
+                        Wallet(
+                            id = "w-personal",
+                            ownerId = "user-1",
+                            name = "Pribadi",
+                            type = WalletType.PERSONAL,
+                            balance = 50_000L,
+                        ),
+                    familyWallets = emptyList(),
+                    totalPersonalBalance = 50_000L,
+                    totalFamilyBalance = 0L,
+                ),
+            )
+            val vm = createViewModel()
+            vm.uiState.test {
+                assertThat(awaitItem().isLoading).isTrue()
+                advanceUntilIdle()
+                assertThat(awaitUntil { !it.isLoading }.personalWalletId).isEqualTo("w-personal")
                 cancelAndIgnoreRemainingEvents()
             }
         }

@@ -17,9 +17,10 @@ class BudgetFirestoreDataSource @Inject constructor(
 ) {
 
     suspend fun upsertBudget(budget: Budget) {
-        firestore.collection(COLLECTION_BUDGETS)
-            .document(budget.id)
-            .set(
+        val ref = firestore.collection(COLLECTION_BUDGETS).document(budget.id)
+        val existing = ref.get().await()
+        if (!existing.exists()) {
+            ref.set(
                 mapOf(
                     FIELD_ID to budget.id,
                     FIELD_USER_ID to budget.userId,
@@ -32,8 +33,17 @@ class BudgetFirestoreDataSource @Inject constructor(
                     FIELD_WALLET_ID to budget.walletId,
                     FIELD_CREATED_AT to Timestamp(Date.from(budget.createdAt)),
                 ),
-            )
-            .await()
+            ).await()
+            return
+        }
+        // Spent is owned by transaction increment/reverse. Rewriting it here
+        // would race the later tx sync and double-count.
+        ref.update(
+            mapOf(
+                FIELD_LIMIT to budget.limit,
+                FIELD_WALLET_ID to budget.walletId,
+            ),
+        ).await()
     }
 
     suspend fun deleteBudget(budgetId: String) {

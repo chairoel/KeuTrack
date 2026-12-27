@@ -64,9 +64,14 @@ fun NavGraphBuilder.dashboardGraph(
 fun NavGraphBuilder.walletGraph(
     onBack: () -> Unit,
     onManageCategories: (String) -> Unit = {},
+    onHistoryClick: (String) -> Unit = {},
 ) {
     composable<WalletDetailRoute> {
-        WalletDetailRouting(onBack = onBack, onManageCategories = onManageCategories)
+        WalletDetailRouting(
+            onBack = onBack,
+            onManageCategories = onManageCategories,
+            onHistoryClick = onHistoryClick,
+        )
     }
     composable<ManageCategoriesRoute> {
         ManageCategoriesRouting(onBack = onBack)

@@ -127,7 +127,8 @@ internal object DashboardUiMapper {
                         WalletType.FAMILY -> "Family"
                         else -> "Personal"
                     },
-                categoryIcon = iconKeyToCategoryIcon(category?.icon),
+                categoryIconKey = category?.icon ?: "MoreHoriz",
+                categoryColorHex = category?.color ?: "#78909C",
                 syncStatus = tx.syncStatus,
             )
         }
@@ -157,20 +158,6 @@ internal object DashboardUiMapper {
             else -> dayFormatter.format(zoned)
         }
     }
-
-    fun iconKeyToCategoryIcon(iconKey: String?): TransactionCategoryIcon =
-        when (iconKey) {
-            "Restaurant" -> TransactionCategoryIcon.Restaurant
-            "DirectionsCar" -> TransactionCategoryIcon.Transport
-            "Receipt" -> TransactionCategoryIcon.Utilities
-            "Payments" -> TransactionCategoryIcon.Payout
-            "School" -> TransactionCategoryIcon.School
-            "Movie" -> TransactionCategoryIcon.Entertainment
-            "LocalHospital" -> TransactionCategoryIcon.Health
-            "ShoppingCart" -> TransactionCategoryIcon.Shopping
-            "TrendingUp" -> TransactionCategoryIcon.Investment
-            else -> TransactionCategoryIcon.Other
-        }
 
     private const val MAX_FAMILY_AVATARS = 4
 }

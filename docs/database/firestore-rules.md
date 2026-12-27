@@ -84,6 +84,13 @@ KeuTrack is offline-first: the app writes to Room first, then WorkManager syncs 
 - `list` is signed-in only (same MVP caveat as 6c), so category **names** are readable by any signed-in user who queries them. Harden together with wallets/transactions.
 - Until these rules are published, category changes stay local (`FAILED`, retried later); wallets, transactions, and budgets keep syncing.
 
+### Phase 22 notes (family + wallet budgets)
+
+- Family-scope budgets keep `familyId`, store `categoryId` as the default key (`cat_makanan`), and set `walletId` to null.
+- Wallet-scope budgets keep `familyId` so the existing family pull hydrates them, and set `walletId` plus the wallet's own `categoryId`.
+- Member expense create/edit/delete may increment `spent` on every matched budget document. Rules stay spent-only for members; no new Publish is required if Phase 17 spent updates are already live.
+- Client budget upsert writes `spent` only when creating the document. Later limit edits leave remote `spent` unchanged so transaction increment/reverse stays the source of truth.
+
 ---
 
 ## Helper functions

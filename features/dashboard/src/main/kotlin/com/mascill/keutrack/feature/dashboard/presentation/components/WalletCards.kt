@@ -25,6 +25,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.Groups
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.ripple
@@ -60,7 +62,6 @@ private const val WALLET_AVATAR_SIZE = 28
 private const val WALLET_AVATAR_OVERLAP = 14
 private const val WALLET_AVATAR_FILL_ALPHA = 0.35f
 private const val WALLET_AVATAR_BORDER_WIDTH = 1.5
-private const val WALLET_MONTH_CHIP_PT = 12
 private const val WALLET_MONTH_CHIP_SURFACE_ALPHA = 0.35f
 private const val WALLET_MONTH_CHIP_PH = 10
 private const val WALLET_MONTH_CHIP_PV = 6
@@ -82,6 +83,8 @@ private const val WALLET_MASKED_AMOUNT = "Rp •••••••"
 private const val WALLET_HISTORY_LABEL = "History"
 private const val WALLET_EXPAND_OPEN = "Buka"
 private const val WALLET_EXPAND_CLOSE = "Tutup"
+private const val WALLET_EXPAND_ICON_SIZE = 20
+private const val WALLET_EXPAND_TAP_SIZE = 28
 private const val WALLET_CD_HIDE_BALANCE = "Hide balance"
 private const val WALLET_CD_SHOW_BALANCE = "Show balance"
 
@@ -104,7 +107,6 @@ fun WalletSummaryCard(
     isLoading: Boolean = false,
     onToggleBalanceVisibility: () -> Unit = {},
     onHistoryClick: () -> Unit = {},
-    trailingBalanceAction: (@Composable () -> Unit)? = null,
     footer: @Composable ColumnScope.() -> Unit,
 ) {
     when (kind) {
@@ -118,7 +120,6 @@ fun WalletSummaryCard(
                     isLoading = isLoading,
                     onToggleBalanceVisibility = onToggleBalanceVisibility,
                     onHistoryClick = onHistoryClick,
-                    trailingBalanceAction = trailingBalanceAction,
                     footer = footer,
                 )
             }
@@ -138,7 +139,6 @@ fun WalletSummaryCard(
                         isLoading = isLoading,
                         onToggleBalanceVisibility = onToggleBalanceVisibility,
                         onHistoryClick = onHistoryClick,
-                        trailingBalanceAction = trailingBalanceAction,
                         footer = footer,
                     )
                 }
@@ -181,7 +181,6 @@ private fun ColumnScope.WalletSummaryCardBody(
     isLoading: Boolean,
     onToggleBalanceVisibility: () -> Unit,
     onHistoryClick: () -> Unit,
-    trailingBalanceAction: (@Composable () -> Unit)?,
     footer: @Composable ColumnScope.() -> Unit,
 ) {
     val semantic = KeuTrackTheme.semanticColors
@@ -283,7 +282,6 @@ private fun ColumnScope.WalletSummaryCardBody(
                 color = amountColor,
             )
         }
-        trailingBalanceAction?.invoke()
     }
 
     footer()
@@ -328,9 +326,10 @@ private fun WalletVisibilityToggle(
 }
 
 @Composable
-private fun WalletHistoryChip(
+internal fun WalletHistoryChip(
     kind: WalletSummaryCardKind,
     onClick: () -> Unit,
+    label: String = WALLET_HISTORY_LABEL,
 ) {
     val semantic = KeuTrackTheme.semanticColors
     val typography = KeuTrackTheme.typography
@@ -364,7 +363,7 @@ private fun WalletHistoryChip(
         horizontalArrangement = Arrangement.spacedBy(WALLET_HISTORY_CHIP_GAP.dp),
     ) {
         Text(
-            text = WALLET_HISTORY_LABEL,
+            text = label,
             style = typography.bodyBold12,
             color = chipContent,
         )
@@ -438,7 +437,10 @@ private fun FamilyWalletAvatarStack(
 
 /** Default footer for personal wallet: month change chip. */
 @Composable
-fun WalletSummaryPersonalMonthChangeFooter(monthChangeLabel: String) {
+fun WalletSummaryPersonalMonthChangeFooter(
+    monthChangeLabel: String,
+    modifier: Modifier = Modifier,
+) {
     val semantic = KeuTrackTheme.semanticColors
     val shapes = KeuTrackTheme.shapeTokens
     val typography = KeuTrackTheme.typography
@@ -446,8 +448,7 @@ fun WalletSummaryPersonalMonthChangeFooter(monthChangeLabel: String) {
 
     Box(
         modifier =
-            Modifier
-                .padding(top = WALLET_MONTH_CHIP_PT.dp)
+            modifier
                 .clip(RoundedCornerShape(shapes.radiusMd))
                 .background(
                     semantic.surfaceContainerHigh.copy(alpha = WALLET_MONTH_CHIP_SURFACE_ALPHA),
@@ -467,25 +468,43 @@ fun WalletSummaryPersonalMonthChangeFooter(monthChangeLabel: String) {
 fun WalletSummaryFamilySharedFooter(
     sharedSummary: String,
     memberInitials: List<String> = emptyList(),
+    expanded: Boolean = false,
+    showExpandAction: Boolean = false,
+    onToggleExpanded: () -> Unit = {},
 ) {
     val typography = KeuTrackTheme.typography
     val textColors = KeuTrackTheme.textColors
 
     Row(
-        modifier = Modifier.padding(top = WALLET_FAMILY_FOOTER_ROW_PT.dp),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .padding(top = WALLET_FAMILY_FOOTER_ROW_PT.dp),
         verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
     ) {
-        if (memberInitials.isNotEmpty()) {
-            FamilyWalletAvatarStack(
-                initials = memberInitials,
-                modifier = Modifier.padding(end = WALLET_FAMILY_FOOTER_AVATAR_END.dp),
+        Row(
+            modifier = Modifier.weight(1f),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (memberInitials.isNotEmpty()) {
+                FamilyWalletAvatarStack(
+                    initials = memberInitials,
+                    modifier = Modifier.padding(end = WALLET_FAMILY_FOOTER_AVATAR_END.dp),
+                )
+            }
+            Text(
+                text = sharedSummary,
+                style = typography.bodyRegular12,
+                color = textColors.body,
             )
         }
-        Text(
-            text = sharedSummary,
-            style = typography.bodyRegular12,
-            color = textColors.body,
-        )
+        if (showExpandAction) {
+            WalletSummaryFamilyExpandAction(
+                expanded = expanded,
+                onClick = onToggleExpanded,
+            )
+        }
     }
 }
 
@@ -494,22 +513,31 @@ fun WalletSummaryFamilyExpandAction(
     expanded: Boolean,
     onClick: () -> Unit,
 ) {
-    val typography = KeuTrackTheme.typography
     val semantic = KeuTrackTheme.semanticColors
     val interactionSource = remember { MutableInteractionSource() }
-    Text(
-        text = if (expanded) WALLET_EXPAND_CLOSE else WALLET_EXPAND_OPEN,
-        style = typography.bodyBold12,
-        color = semantic.primary,
+    Box(
         modifier =
             Modifier
+                .size(WALLET_EXPAND_TAP_SIZE.dp)
                 .clickable(
                     interactionSource = interactionSource,
-                    indication = ripple(bounded = true),
+                    indication = ripple(bounded = false),
                     onClick = onClick,
-                )
-                .padding(start = 8.dp, top = 4.dp, bottom = 4.dp),
-    )
+                ),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector =
+                if (expanded) {
+                    Icons.Filled.KeyboardArrowUp
+                } else {
+                    Icons.Filled.KeyboardArrowDown
+                },
+            contentDescription = if (expanded) WALLET_EXPAND_CLOSE else WALLET_EXPAND_OPEN,
+            tint = semantic.primary,
+            modifier = Modifier.size(WALLET_EXPAND_ICON_SIZE.dp),
+        )
+    }
 }
 
 @Composable

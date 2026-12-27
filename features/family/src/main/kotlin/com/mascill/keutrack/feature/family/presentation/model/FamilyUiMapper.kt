@@ -27,7 +27,6 @@ internal object FamilyUiMapper {
 
     internal const val MONTH_LOOK_BACK_LIMIT = 24L
     private const val TOP_SPEND_SEGMENTS = 5
-    private const val HISTORY_LIMIT = 5
     private const val BUDGET_SUCCESS_MAX = 0.60f
     private const val BUDGET_WATCH_MAX = 0.75f
     private const val BUDGET_RED_AFTER = 0.90f
@@ -93,11 +92,6 @@ internal object FamilyUiMapper {
                             familyId = user?.familyId,
                         ),
                     transactions = insightTxs,
-                    categoriesById = categoriesById,
-                ),
-            historyRows =
-                toHistoryRows(
-                    transactions = currentMonthTxs.take(HISTORY_LIMIT),
                     categoriesById = categoriesById,
                 ),
             insightTitle = insight?.title.orEmpty(),
@@ -178,8 +172,8 @@ internal object FamilyUiMapper {
     /**
      * Shared Budgets: one row per category from this month's family expenses.
      * Budget limits overlay progress when a shared budget exists for that category.
-     * A default category is one row across all family wallets; custom ones stay apart
-     * and cannot carry a family target.
+     * A default category is one row across all family wallets. Custom categories
+     * stay on the wallet budget and do not appear here.
      */
     fun toBudgetRows(
         budgets: List<Budget>,
@@ -190,13 +184,15 @@ internal object FamilyUiMapper {
             transactions
                 .filter { it.type == TransactionType.EXPENSE }
                 .groupBy { DefaultCategories.budgetKey(it.categoryId) }
+                .filterKeys { it in DefaultCategories.keys }
                 .mapValues { (_, txs) -> txs.sumOf { it.amount } }
+        val familyBudgets = budgets.filter { it.walletId.isNullOrBlank() }
         val limitByCategory =
-            budgets
+            familyBudgets
                 .groupBy { it.categoryId }
                 .mapValues { (_, categoryBudgets) -> categoryBudgets.sumOf { it.limit } }
         val spentFromBudget =
-            budgets
+            familyBudgets
                 .groupBy { it.categoryId }
                 .mapValues { (_, categoryBudgets) -> categoryBudgets.sumOf { it.spent } }
         val monthlyTotal = spentByCategory.values.sum()
@@ -216,28 +212,11 @@ internal object FamilyUiMapper {
                     spent = spent,
                     limit = limit,
                     monthlyTotal = monthlyTotal,
-                    barColorHex = template?.color ?: category?.color ?: DEFAULT_BUDGET_BAR_COLOR,
+                    barColorHex = sharedBudgetColor(categoryId, categoriesById),
                 )
             }
             .sortedByDescending { it.progress }
     }
-
-    fun toHistoryRows(
-        transactions: List<Transaction>,
-        categoriesById: Map<String, Category>,
-    ): List<FamilyHistoryRowUi> =
-        transactions.map { tx ->
-            val category = categoriesById[tx.categoryId]
-            val categoryName = category?.name ?: "Lainnya"
-            val title = tx.note?.takeIf { it.isNotBlank() } ?: categoryName
-            FamilyHistoryRowUi(
-                title = title,
-                subtitle = categoryName,
-                amountLabel = CurrencyFormat.formatIdr(tx.amount),
-                categoryIcon = iconKeyToHistoryIcon(category?.icon),
-                addedByLabel = tx.addedByName.ifBlank { DEFAULT_ADDED_BY },
-            )
-        }
 
     fun canEditBudgets(
         user: User?,
@@ -254,6 +233,36 @@ internal object FamilyUiMapper {
     fun formatBudgetMonth(month: YearMonth): String =
         month.format(BUDGET_MONTH_FORMATTER)
 
+    /**
+     * Shared Budgets is one row across family wallets. Use the stored color when every
+     * active family wallet agrees; otherwise keep the catalog color.
+     */
+    private fun sharedBudgetColor(
+        categoryId: String,
+        categoriesById: Map<String, Category>,
+    ): String {
+        val template = DefaultCategories.template(categoryId)
+        val storedColors =
+            categoriesById.values
+                .filter { category ->
+                    !category.isArchived &&
+                        !category.familyId.isNullOrBlank() &&
+                        matchesBudgetCategory(category, categoryId)
+                }
+                .map { it.color }
+                .filter { it.isNotBlank() }
+                .distinct()
+        return when (storedColors.size) {
+            1 -> storedColors.single()
+            else -> template?.color ?: categoriesById[categoryId]?.color ?: DEFAULT_BUDGET_BAR_COLOR
+        }
+    }
+
+    private fun matchesBudgetCategory(category: Category, categoryId: String): Boolean =
+        category.id == categoryId ||
+            category.defaultKey == categoryId ||
+            DefaultCategories.keyOf(category.id) == categoryId
+
     /** Family targets exist for default categories only, never a wallet's custom ones. */
     private fun toExpenseCategoryOptions(): List<FamilyBudgetCategoryOption> =
         DefaultCategories.templates
@@ -266,7 +275,9 @@ internal object FamilyUiMapper {
         familyId: String?,
     ): List<Budget> =
         budgets.filter { budget ->
-            !familyId.isNullOrBlank() && budget.familyId == familyId
+            !familyId.isNullOrBlank() &&
+                budget.familyId == familyId &&
+                budget.walletId.isNullOrBlank()
         }
 
     fun savingTogetherInsight(
@@ -295,20 +306,6 @@ internal object FamilyUiMapper {
             ctaLabel = INSIGHT_CTA,
         )
     }
-
-    fun iconKeyToHistoryIcon(iconKey: String?): FamilyHistoryCategoryIcon =
-        when (iconKey) {
-            "Restaurant" -> FamilyHistoryCategoryIcon.Restaurant
-            "DirectionsCar" -> FamilyHistoryCategoryIcon.Transport
-            "Receipt", "ReceiptLong", "ElectricBolt" -> FamilyHistoryCategoryIcon.Utilities
-            "Payments" -> FamilyHistoryCategoryIcon.Payout
-            "School" -> FamilyHistoryCategoryIcon.School
-            "Movie" -> FamilyHistoryCategoryIcon.Entertainment
-            "LocalHospital" -> FamilyHistoryCategoryIcon.Health
-            "ShoppingCart" -> FamilyHistoryCategoryIcon.Shopping
-            "TrendingUp" -> FamilyHistoryCategoryIcon.Investment
-            else -> FamilyHistoryCategoryIcon.Other
-        }
 
     private fun List<Transaction>.expenseTotal(): Long =
         filter { it.type == TransactionType.EXPENSE }.sumOf { it.amount }

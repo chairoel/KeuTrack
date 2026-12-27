@@ -1,31 +1,6 @@
 package com.mascill.keutrack.feature.dashboard.presentation.model
 
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.TrendingUp
-import androidx.compose.material.icons.filled.DirectionsCar
-import androidx.compose.material.icons.filled.LocalHospital
-import androidx.compose.material.icons.filled.MoreHoriz
-import androidx.compose.material.icons.filled.Movie
-import androidx.compose.material.icons.filled.Payments
-import androidx.compose.material.icons.filled.ReceiptLong
-import androidx.compose.material.icons.filled.Restaurant
-import androidx.compose.material.icons.filled.School
-import androidx.compose.material.icons.filled.ShoppingCart
-import androidx.compose.ui.graphics.vector.ImageVector
 import com.mascill.keutrack.core.domain.model.SyncStatus
-
-enum class TransactionCategoryIcon {
-    Restaurant,
-    Transport,
-    Payout,
-    Utilities,
-    School,
-    Entertainment,
-    Health,
-    Shopping,
-    Investment,
-    Other,
-}
 
 data class TransactionRowUi(
     val title: String,
@@ -34,7 +9,8 @@ data class TransactionRowUi(
     val amountLabel: String,
     val isExpense: Boolean,
     val walletLabel: String,
-    val categoryIcon: TransactionCategoryIcon,
+    val categoryIconKey: String,
+    val categoryColorHex: String = "#78909C",
     val syncStatus: SyncStatus = SyncStatus.SYNCED,
 ) {
     val isLocalOnly: Boolean
@@ -54,20 +30,6 @@ data class DashboardMockContent(
     val familySharedSummary: String,
     val transactions: List<TransactionRowUi>,
 )
-
-fun TransactionCategoryIcon.toImageVector(): ImageVector =
-    when (this) {
-        TransactionCategoryIcon.Restaurant -> Icons.Filled.Restaurant
-        TransactionCategoryIcon.Transport -> Icons.Filled.DirectionsCar
-        TransactionCategoryIcon.Payout -> Icons.Filled.Payments
-        TransactionCategoryIcon.Utilities -> Icons.Filled.ReceiptLong
-        TransactionCategoryIcon.School -> Icons.Filled.School
-        TransactionCategoryIcon.Entertainment -> Icons.Filled.Movie
-        TransactionCategoryIcon.Health -> Icons.Filled.LocalHospital
-        TransactionCategoryIcon.Shopping -> Icons.Filled.ShoppingCart
-        TransactionCategoryIcon.Investment -> Icons.AutoMirrored.Filled.TrendingUp
-        TransactionCategoryIcon.Other -> Icons.Filled.MoreHoriz
-    }
 
 val DefaultDashboardMockContent =
     DashboardMockContent(
@@ -89,7 +51,8 @@ val DefaultDashboardMockContent =
                     amountLabel = "IDR 125.000",
                     isExpense = true,
                     walletLabel = "Personal",
-                    categoryIcon = TransactionCategoryIcon.Restaurant,
+                    categoryIconKey = "Restaurant",
+                    categoryColorHex = "#FF7043",
                     syncStatus = SyncStatus.PENDING,
                 ),
                 TransactionRowUi(
@@ -99,7 +62,8 @@ val DefaultDashboardMockContent =
                     amountLabel = "IDR 34.000",
                     isExpense = true,
                     walletLabel = "Personal",
-                    categoryIcon = TransactionCategoryIcon.Transport,
+                    categoryIconKey = "DirectionsCar",
+                    categoryColorHex = "#42A5F5",
                 ),
                 TransactionRowUi(
                     title = "Salary — March",
@@ -108,7 +72,8 @@ val DefaultDashboardMockContent =
                     amountLabel = "IDR 5.500.000",
                     isExpense = false,
                     walletLabel = "Personal",
-                    categoryIcon = TransactionCategoryIcon.Payout,
+                    categoryIconKey = "Payments",
+                    categoryColorHex = "#66BB6A",
                 ),
                 TransactionRowUi(
                     title = "PLN Token",
@@ -117,7 +82,8 @@ val DefaultDashboardMockContent =
                     amountLabel = "IDR 200.000",
                     isExpense = true,
                     walletLabel = "Family",
-                    categoryIcon = TransactionCategoryIcon.Utilities,
+                    categoryIconKey = "Receipt",
+                    categoryColorHex = "#AB47BC",
                     syncStatus = SyncStatus.FAILED,
                 ),
             ),
@@ -135,6 +101,7 @@ fun DashboardMockContent.toPreviewUiState(): DashboardUIState =
         familyMemberInitials = listOf("A", "B", "C", "D"),
         familySharedSummary = familySharedSummary,
         monthChangeLabel = personalMonthChangeLabel,
+        personalWalletId = "w-personal",
         familyWallets =
             listOf(
                 DashboardFamilyWalletRowUi(

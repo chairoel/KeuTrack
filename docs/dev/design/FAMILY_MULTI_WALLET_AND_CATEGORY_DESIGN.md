@@ -58,8 +58,8 @@ Setiap wallet baru mendapat salinan 10 kategori default yang sama (`Makanan`, `T
 | Family | Berubah sebagian | Tambah daftar wallet + Tambah wallet. Komponen insights lama tetap. |
 | Detail wallet | Baru | Saldo, kategori, budget wallet, rename, arsip |
 | Transaksi baru | Berubah sebagian | Picker banyak wallet keluarga. Kategori mengikuti wallet. Form lain tetap. |
-| Riwayat personal | Tetap | Satu wallet personal |
-| Riwayat keluarga | Berubah tipis | Boleh menampilkan nama wallet; filter/periode/penulis tetap |
+| Riwayat personal | Berubah tipis | Chip baris = nama wallet (`Dompet Utama`); filter/periode tetap |
+| Riwayat keluarga | Berubah tipis | Chip baris = nama wallet aktif; wallet arsip = `Arsip`; filter/periode/penulis tetap |
 | Settings | Berubah tipis | Kartu Connected Wallets tetap; daftar bisa >1 family wallet |
 | Kelola kategori | Baru | Sheet/daftar kategori wallet |
 | Budget keluarga | Berubah tipis | Sheet yang sama; hanya kategori default |
@@ -76,7 +76,7 @@ Setiap wallet baru mendapat salinan 10 kategori default yang sama (`Makanan`, `T
 - Chrome kartu family yang sudah ada: `FAMILY WALLET`, toggle saldo, History, Available Shared, footer `Shared with N wallets` + avatar
 - Family: invite banner, `FamilyMonthStepper`, `FamilyBreakdownCard` (donut), `FamilySharedBudgetsCard`, `FamilyHistoryLogSection`, `FamilySavingTogetherCard`
 - Auth, splash, bottom nav, FAB
-- History personal, swipe edit/delete, filter periode/penulis
+- History: swipe edit/delete, filter periode/penulis
 - Settings: profil, Family Network, kartu Connected Wallet, periode, Google Sheets, Sign Out
 - New Entry: nominal, keypad, tanggal, catatan
 
@@ -88,6 +88,7 @@ Setiap wallet baru mendapat salinan 10 kategori default yang sama (`Makanan`, `T
 - `WalletPickerBottomSheet`: banyak wallet keluarga aktif
 - Sumber kategori New Entry: filter `walletId`
 - Settings: mapper daftar Connected Wallets (kartu tidak di-redesign)
+- History: chip baris memakai nama wallet; wallet arsip tertulis `Arsip`
 - Layar/sheet baru di §3
 
 ---
@@ -169,13 +170,14 @@ Donut tetap **per anggota**, menjumlahkan expense semua wallet keluarga **aktif*
 │ Tambah wallet keluarga      │
 │ [ Liburan                 ] │
 │ Langsung terlihat semua     │
-│ anggota. Kategori default   │
-│ terisi otomatis.            │
+│ anggota.            7/40    │
+│ Kategori default terisi     │
+│ otomatis.                   │
 │ [ Simpan wallet ]           │
 └─────────────────────────────┘
 ```
 
-Anggota dan owner boleh menyimpan.
+Anggota dan owner boleh menyimpan. Nama di-trim saat simpan. Form berhenti di 40 karakter dan menampilkan hitungan `n/40`. Rename memakai batas yang sama.
 
 ### 5.5 Detail wallet keluarga
 
@@ -307,7 +309,7 @@ Satu expense di wallet Anak / Uang Saku menaikkan budget wallet itu. Jika katego
 └─────────────────────────────┘
 ```
 
-Setelah arsip: hilang dari Home expand, Family list, picker, Settings aktif, donut, dan budget aktif. History lama tetap bisa dibuka. Restore ditunda ke admin web.
+Setelah arsip: hilang dari Home expand, Family list, picker, Settings aktif, donut, dan budget aktif. History lama tetap bisa dibuka; chip baris tertulis `Arsip`. Restore ditunda ke admin web.
 
 ### 5.13 Settings — Connected Wallets
 
@@ -428,6 +430,8 @@ Kelola kategori wallet keluarga dibuka untuk semua anggota karena kategori share
 | CTA | Tambah wallet |
 | Sheet buat | Tambah wallet keluarga |
 | Arsip | Arsipkan wallet |
+| Chip history wallet aktif | Nama wallet |
+| Chip history wallet arsip | Arsip |
 | Budget keluarga | Atur Target |
 | Budget wallet | Atur Target wallet {nama} |
 | Kategori | Kelola kategori |
@@ -443,9 +447,11 @@ Label komponen lama (`PERSONAL WALLET`, `Available Shared`, `Family Breakdown`, 
 |-------|----------|
 | Belum join family | Home family card seperti sekarang; Family banner join/create tetap |
 | Family tanpa wallet aktif | Banner/empty + Tambah wallet untuk anggota |
-| Wallet arsip dipilih dari history lama | Detail read-only; tidak muncul di picker |
+| Wallet arsip dipilih dari history lama | Detail read-only; tidak muncul di picker; chip baris `Arsip` |
+| Wallet history tidak ketemu / nama kosong | Chip `Dompet` |
 | Ganti wallet di New Entry | Kategori yang tidak ada di wallet baru di-reset |
-| Nama wallet kosong | Tolak, sama pola validasi family name |
+| Nama wallet kosong / < 2 setelah trim | Tolak, sama pola validasi family name |
+| Nama wallet > 40 | Form tidak menerima ketikan lebih; simpan tetap menolak jika lolos |
 | Anggota C rename wallet B | Ditolak |
 | Offline buat wallet | Room PENDING, sync kemudian; anggota lain melihat setelah pull |
 

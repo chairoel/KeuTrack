@@ -11,7 +11,8 @@ import com.mascill.keutrack.core.data.datasource.local.CategoryLocalDataSource
 import com.mascill.keutrack.core.data.datasource.local.CategorySummaryLocalDataSource
 import com.mascill.keutrack.core.data.datasource.local.TransactionLocalDataSource
 import com.mascill.keutrack.core.data.datasource.local.WalletLocalDataSource
-import com.mascill.keutrack.core.data.datasource.local.findBudgetForExpense
+import com.mascill.keutrack.core.data.datasource.local.findBudgetsForExpense
+import com.mascill.keutrack.core.data.datasource.local.normalizeFamilyBudgetWalletId
 import com.mascill.keutrack.core.data.db.entity.BudgetEntity
 import com.mascill.keutrack.core.data.db.entity.PendingTransactionDeleteEntity
 import com.mascill.keutrack.core.data.db.entity.TransactionEntity
@@ -336,12 +337,12 @@ class SyncRepositoryImpl @Inject constructor(
         val remote = transactionRemote.getById(pending.id)
         val expected = remote ?: pending.toExpectedTransaction()
         val month = monthKey(expected, cycleStartDay)
-        val budget = budgetMatch(expected, month)
+        val budgets = budgetMatches(expected, month)
         transactionRemote.deleteTransactionWithReverse(
             transactionId = pending.id,
             expected = expected,
-            budgetId = budget?.id,
-            budgetDelta = budgetDeltaFor(expected, budget, sign = -1),
+            budgetIds = budgets.map { it.id },
+            budgetDelta = budgetDeltaFor(expected, budgets, sign = -1),
             walletDelta = -walletDeltaFor(expected),
             summaries = summariesFor(expected, oldMonth = month, newMonth = null),
         )
@@ -355,12 +356,21 @@ class SyncRepositoryImpl @Inject constructor(
         val remote = transactionRemote.getById(local.id)
         val oldMonth = remote?.let { monthKey(it, cycleStartDay) }
         val newMonth = monthKey(local, cycleStartDay)
-        val oldBudget = if (remote != null && oldMonth != null) {
-            budgetMatch(remote, oldMonth)
+        val oldBudgets = if (remote != null && oldMonth != null) {
+            budgetMatches(remote, oldMonth)
         } else {
-            null
+            emptyList()
         }
-        val newBudget = budgetMatch(local, newMonth)
+        val matchedNewBudgets = budgetMatches(local, newMonth)
+        // A budget created after this expense already seeded the amount.
+        val newBudgets =
+            if (remote == null) {
+                matchedNewBudgets.filter { budget ->
+                    budget.createdAtEpochMs < entity.createdAtEpochMs
+                }
+            } else {
+                matchedNewBudgets
+            }
 
         transactionRemote.upsertTransactionWithSideEffects(
             transaction = local,
@@ -368,10 +378,10 @@ class SyncRepositoryImpl @Inject constructor(
             oldWalletId = remote?.walletId,
             oldWalletDelta = remote?.let { -walletDeltaFor(it) } ?: 0L,
             newWalletDelta = walletDeltaFor(local),
-            oldBudgetId = oldBudget?.id,
-            oldBudgetDelta = budgetDeltaFor(remote, oldBudget, sign = -1),
-            newBudgetId = newBudget?.id,
-            newBudgetDelta = budgetDeltaFor(local, newBudget, sign = +1),
+            oldBudgetIds = oldBudgets.map { it.id },
+            oldBudgetDelta = budgetDeltaFor(remote, oldBudgets, sign = -1),
+            newBudgetIds = newBudgets.map { it.id },
+            newBudgetDelta = budgetDeltaFor(local, newBudgets, sign = +1),
             summaries = summariesFor(local, oldMonth, newMonth),
         )
         transactionLocal.updateSyncStatus(entity.id, SyncStatus.SYNCED)
@@ -476,13 +486,13 @@ class SyncRepositoryImpl @Inject constructor(
     ) {
         val cycleStartDay = periodPreferences.observe().first().cycleStartDay
         val month = monthKey(old, cycleStartDay)
-        val budget = budgetMatch(old, month)
+        val budgets = budgetMatches(old, month)
         transactionLocal.applyDeletedTransactionAtomically(
             id = old.id,
             walletId = old.walletId,
             walletDelta = -walletDeltaFor(old),
-            budgetId = budget?.id,
-            budgetDelta = budgetDeltaFor(old, budget, sign = -1),
+            budgetIds = budgets.map { it.id },
+            budgetDelta = budgetDeltaFor(old, budgets, sign = -1),
             summaryUpsert = if (reverseSummary) {
                 summaryMapper.toEntity(summaryAfterReverse(old, month))
             } else {
@@ -602,25 +612,23 @@ class SyncRepositoryImpl @Inject constructor(
         }
     }
 
-    private suspend fun budgetMatch(transaction: Transaction, month: String): BudgetEntity? =
-        if (transaction.type == TransactionType.EXPENSE) {
-            budgetLocal.findBudgetForExpense(
-                month = month,
-                categoryId = transaction.categoryId,
-                familyId = transaction.familyId,
-            )
-        } else {
-            null
-        }
+    private suspend fun budgetMatches(transaction: Transaction, month: String): List<BudgetEntity> =
+        findBudgetsForExpense(
+            budgetLocal = budgetLocal,
+            categoryLocal = categoryLocal,
+            walletLocal = walletLocal,
+            transaction = transaction,
+            month = month,
+        )
 
     private fun budgetDeltaFor(
         transaction: Transaction?,
-        budget: BudgetEntity?,
+        budgets: List<BudgetEntity>,
         sign: Int,
     ): Long =
         if (transaction != null &&
             transaction.type == TransactionType.EXPENSE &&
-            budget != null
+            budgets.isNotEmpty()
         ) {
             transaction.amount * sign
         } else {
@@ -665,7 +673,14 @@ class SyncRepositoryImpl @Inject constructor(
             }
             budgetLocal.upsert(
                 budgetMapper.toEntity(
-                    budget.copy(syncStatus = SyncStatus.SYNCED),
+                    budget.copy(
+                        walletId = normalizeFamilyBudgetWalletId(
+                            familyId = budget.familyId,
+                            walletId = budget.walletId,
+                            categoryId = budget.categoryId,
+                        ),
+                        syncStatus = SyncStatus.SYNCED,
+                    ),
                 ),
             )
         }

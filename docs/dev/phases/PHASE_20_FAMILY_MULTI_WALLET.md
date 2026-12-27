@@ -1,9 +1,9 @@
 # Phase 20 — Multi Wallet Keluarga, Arsip, Home Expand
 
-> **Modul target:** `:core:domain` + `:core:data` (wallet `archivedAt`, sync tanpa drop extra family wallet, rules) → `:features:dashboard` (Home expand, hapus Recent, detail/buat/arsip wallet) → `:features:family` (daftar wallet) → `:features:transaction` (picker banyak wallet) → `:features:settings` (daftar Connected Wallets, kartu tidak di-redesign) → `:app` (route detail)
+> **Modul target:** `:core:domain` + `:core:data` (wallet `archivedAt`, sync tanpa drop extra family wallet, rules) → `:features:dashboard` (Home expand, hapus Recent, detail/buat/arsip wallet) → `:features:family` (daftar wallet) → `:features:transaction` (picker banyak wallet; chip history nama wallet / `Arsip`) → `:features:settings` (daftar Connected Wallets, kartu tidak di-redesign) → `:app` (route detail)
 > **Estimasi:** ~4–6 hari · **20a** ~1.5–2 hari (schema + sync + rules) · **20b** ~1.5–2 hari (use case + detail) · **20c** ~1–1.5 hari (Home / Family / picker / Settings) · **20d** ~0.5 hari (tes + assemble + QA)
 > **Prasyarat:** Phase 6c ✅ (family wallet pull) · Phase 10 ✅ (personal canonical tetap) · Phase 11 ✅ (budget keluarga 1 wallet — **jangan** diubah di 20) · Phase 19 ✅
-> **Status:** **done** (2026-12-24) — kode 20a–20d, Publish rules, dan QA 2 akun selesai. Follow-up: chip history wallet arsip masih tertulis Personal
+> **Status:** **done** (2026-12-24) — kode 20a–20d, Publish rules, dan QA 2 akun selesai. Follow-up chip history: wallet aktif menampilkan nama wallet; wallet arsip tertulis `Arsip` (2026-12-24)
 > **Desain:** [`../design/FAMILY_MULTI_WALLET_AND_CATEGORY_DESIGN.md`](../design/FAMILY_MULTI_WALLET_AND_CATEGORY_DESIGN.md)
 > **Lanjutan:** Phase 21 kategori per wallet · Phase 22 budget ganda
 > **Hasil akhir:** Satu keluarga punya banyak wallet FAMILY aktif. Personal tetap 1. Anggota boleh buat wallet. Pembuat dan owner grup boleh rename/arsip. Home kartu family expand/collapse. Recent Transactions hilang dari Home. Komponen yang tidak terdampak tidak diubah.
@@ -19,7 +19,7 @@
 | 20c | Task 7–10 — Home expand, hapus Recent, Family list, picker, Settings | Done |
 | 20d | Task 11 — tes + preview + `assembleDevDebug` + QA | Done (QA 2 akun + Publish rules 2026-12-24) |
 
-**Berikutnya:** Phase 21. Follow-up kecil: chip history wallet arsip masih tertulis Personal.
+**Berikutnya:** Phase 21. Follow-up chip history sudah ditutup: nama wallet aktif, `Arsip` untuk wallet arsip.
 
 ---
 
@@ -146,7 +146,7 @@ User ingin beberapa wallet keluarga yang sudah dikelompokkan, semuanya shared. W
 | P6 | Restore | Tidak di Android | Admin web nanti |
 | P7 | Wallet pertama | Create family tetap mint 1 wallet | Jangan pecah join 6c |
 | P8 | Nama wallet pertama | Tetap `Dompet {nama keluarga}` | Jangan ubah create/join copy |
-| P9 | Nama wallet tambahan | User isi, 2–40 karakter | Sama validasi nama family |
+| P9 | Nama wallet tambahan | User isi, 2–40 karakter setelah trim; form cap + hitungan `n/40` | Sama validasi nama family |
 | P10 | Home expand | Default tertutup; daftar aktif | D11 |
 | P11 | Recent Home | Dihapus | D12 |
 | P12 | Donut Family | Tetap per anggota, lintas wallet **aktif** | D13 |
@@ -156,7 +156,7 @@ User ingin beberapa wallet keluarga yang sudah dikelompokkan, semuanya shared. W
 | P16 | Host UI wallet | `:features:dashboard` | `settings.gradle.kts` protected |
 | P17 | `ownerId` wallet baru | UID pembuat | Rules create sudah `ownerId == uid` |
 | P18 | Saldo Home family | Jumlah wallet **aktif** saja | Arsip tidak masuk Available Shared |
-| P19 | History family | Tetap `familyId`; tx wallet arsip tetap tampil | Data tidak dihapus |
+| P19 | History family | Tetap `familyId`; tx wallet arsip tetap tampil; chip = nama wallet atau `Arsip` | Data tidak dihapus |
 | P20 | Hard delete klien | Tidak untuk family wallet | Arsip saja |
 | P21 | Migration Room | Eksplisit 2→3 | Jangan andalkan destructive fallback untuk data uang |
 | P22 | Copy | Hardcoded ID, pola existing | Jangan i18n baru |
@@ -448,7 +448,8 @@ Join: `hasFamilyWallet` true jika ≥1 family wallet ter-hydrate. Retry existing
 
 ```
 validasi user.familyId
-validasi nama 2–40
+validasi nama 2–40 setelah trim
+form create/rename cap 40 + hitungan n/40
 create Wallet(
   ownerId = uid,
   familyId = user.familyId,
@@ -629,6 +630,7 @@ Kerjakan **20a → 20b → 20c → 20d**. Jangan UI multi wallet sebelum sync be
 - [x] Kartu family: chrome lama + expand/collapse
 - [x] Family: section wallet + Tambah; donut/stepper/budgets/history/saving tetap
 - [x] Picker New Entry menampilkan semua family aktif
+- [x] History chip menampilkan nama wallet aktif; wallet arsip `Arsip`
 - [x] Settings menampilkan tiap family aktif; kartu tidak di-redesign
 
 ### 20d
@@ -713,7 +715,7 @@ Jangan merge 20a tanpa 20c: API multi wallet tanpa UI picker/list membuat data y
 |-------|--------|
 | 6c / 10 | Canonical family **dicabut**; canonical personal **tetap** |
 | 11 | Budget keluarga tetap; matching kategori global sampai 21/22 |
-| 13–19 | History/filter tidak berubah kecuali wallet arsip tetap di history family |
+| 13–19 | Filter history tidak berubah; chip baris = nama wallet, wallet arsip = `Arsip` |
 | 21 | Kategori nempel wallet yang dibuat di 20 |
 | 22 | Budget wallet butuh walletId 20 + kategori 21 |
 | Future | Restore arsip, admin web, filter history per wallet |
@@ -752,12 +754,14 @@ Pakai 2 akun A owner, B anggota.
 | 7 | New Entry picker | Personal + semua family aktif |
 | 8 | B rename wallet A | Ditolak / aksi tidak tampil |
 | 9 | A rename wallet B | Berhasil |
-| 10 | B arsip wallet B | Hilang dari list aktif; tx tetap di history |
+| 10 | B arsip wallet B | Hilang dari list aktif; tx tetap di history; chip `Arsip` |
 | 11 | Settings | Connected Wallets menampilkan family aktif |
 | 12 | Offline buat wallet | Muncul lokal; sync kemudian |
 | 13 | Auth / splash | Tidak berubah |
 
-**QA 2 akun (2026-12-24):** langkah 1–13 lulus setelah Publish rules. Owner grup bisa rename/arsip wallet anggota. Follow-up: transaksi wallet arsip tetap di history, tetapi chip-nya masih tertulis Personal.
+**QA 2 akun (2026-12-24):** langkah 1–13 lulus setelah Publish rules. Owner grup bisa rename/arsip wallet anggota. Transaksi wallet arsip tetap di history.
+
+**Follow-up chip history (2026-12-24):** Riwayat Keluarga/Personal menampilkan nama wallet aktif. Transaksi wallet arsip berchip `Arsip`, dicek di owner emulator-5556 dan anggota emulator-5554.
 
 ---
 

@@ -31,6 +31,7 @@ class GetTransactionsUseCaseTest {
                 endDate = null,
                 limit = 10,
                 userId = null,
+                categoryIds = emptyList(),
             )
         } returns flowOf(transactions)
 
@@ -55,6 +56,7 @@ class GetTransactionsUseCaseTest {
                 endDate = null,
                 limit = 10,
                 userId = null,
+                categoryIds = emptyList(),
             )
         }
     }
@@ -71,6 +73,7 @@ class GetTransactionsUseCaseTest {
                 endDate = null,
                 limit = 50,
                 userId = null,
+                categoryIds = emptyList(),
             )
         } returns flowOf(emptyList())
 
@@ -89,6 +92,7 @@ class GetTransactionsUseCaseTest {
                 endDate = null,
                 limit = 50,
                 userId = null,
+                categoryIds = emptyList(),
             )
         }
     }
@@ -105,6 +109,7 @@ class GetTransactionsUseCaseTest {
                 endDate = null,
                 limit = 50,
                 userId = "u-2",
+                categoryIds = emptyList(),
             )
         } returns flowOf(emptyList())
 
@@ -129,6 +134,48 @@ class GetTransactionsUseCaseTest {
                 endDate = null,
                 limit = 50,
                 userId = "u-2",
+                categoryIds = emptyList(),
+            )
+        }
+    }
+
+    @Test
+    fun `forwards categoryIds to repository`() = runTest {
+        every {
+            repo.observeTransactions(
+                walletId = "wallet-1",
+                familyId = null,
+                type = null,
+                categoryId = null,
+                startDate = null,
+                endDate = null,
+                limit = 50,
+                userId = null,
+                categoryIds = listOf("cat_makanan", "w-fam_cat_makanan"),
+            )
+        } returns flowOf(emptyList())
+
+        useCase(
+            GetTransactionsUseCase.Params(
+                walletId = "wallet-1",
+                categoryIds = listOf("cat_makanan", "w-fam_cat_makanan"),
+            ),
+        ).test {
+            assertThat(awaitItem()).isEmpty()
+            awaitComplete()
+        }
+
+        verify(exactly = 1) {
+            repo.observeTransactions(
+                walletId = "wallet-1",
+                familyId = null,
+                type = null,
+                categoryId = null,
+                startDate = null,
+                endDate = null,
+                limit = 50,
+                userId = null,
+                categoryIds = listOf("cat_makanan", "w-fam_cat_makanan"),
             )
         }
     }

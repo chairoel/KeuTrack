@@ -3,11 +3,13 @@ package com.mascill.keutrack.feature.dashboard.presentation.wallet
 import android.content.res.Configuration
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -15,6 +17,7 @@ import com.mascill.keutrack.core.designsystem.component.KeuTrackButton
 import com.mascill.keutrack.core.designsystem.component.KeuTrackModalBottomSheet
 import com.mascill.keutrack.core.designsystem.component.KeuTrackTextField
 import com.mascill.keutrack.core.designsystem.theme.KeuTrackTheme
+import com.mascill.keutrack.core.domain.usecase.CreateFamilyWalletUseCase
 
 private const val CREATE_SHEET_TITLE = "Tambah wallet keluarga"
 private const val CREATE_SHEET_PLACEHOLDER = "Liburan"
@@ -76,11 +79,23 @@ fun CreateFamilyWalletSheetContent(
             placeholder = CREATE_SHEET_PLACEHOLDER,
             isError = uiState.errorMessage != null,
         )
-        Text(
-            text = CREATE_SHEET_HELPER,
-            style = typography.bodyRegular14,
-            color = semantic.onSurfaceVariant,
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = CREATE_SHEET_HELPER,
+                style = typography.bodyRegular14,
+                color = semantic.onSurfaceVariant,
+                modifier = Modifier.weight(1f),
+            )
+            Text(
+                text = "${uiState.nameInput.length}/${CreateFamilyWalletUseCase.MAX_NAME_LENGTH}",
+                style = typography.bodyRegular12,
+                color = semantic.onSurfaceVariant,
+            )
+        }
         uiState.errorMessage?.let { message ->
             Text(
                 text = message,

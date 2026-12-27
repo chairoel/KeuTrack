@@ -16,10 +16,16 @@ import com.mascill.keutrack.feature.auth.navigation.navigateToLogin
 import com.mascill.keutrack.feature.auth.navigation.navigateToRegister
 import com.mascill.keutrack.feature.splashscreen.navigation.SplashRoute
 import com.mascill.keutrack.feature.splashscreen.navigation.splashGraph
+import com.mascill.keutrack.feature.transaction.navigation.FamilyHistoryRoute
+import com.mascill.keutrack.feature.transaction.navigation.PersonalHistoryRoute
 import com.mascill.keutrack.feature.transaction.navigation.TransactionHistoryRoute
 import com.mascill.keutrack.feature.transaction.navigation.TransactionRoute
+import com.mascill.keutrack.feature.transaction.navigation.WalletHistoryRoute
+import com.mascill.keutrack.feature.transaction.navigation.navigateToFamilyHistory
+import com.mascill.keutrack.feature.transaction.navigation.navigateToPersonalHistory
 import com.mascill.keutrack.feature.transaction.navigation.navigateToTransaction
 import com.mascill.keutrack.feature.transaction.navigation.navigateToTransactionHistory
+import com.mascill.keutrack.feature.transaction.navigation.navigateToWalletHistory
 import com.mascill.keutrack.feature.transaction.navigation.transactionGraph
 import com.mascill.keutrack.feature.dashboard.presentation.navigation.CreateFamilyWalletRoute
 import com.mascill.keutrack.feature.dashboard.presentation.navigation.ManageCategoriesRoute
@@ -55,6 +61,9 @@ fun KeuTrackNavHost(
         val isProtected = destination.hasRoute<HomeRoute>() ||
             destination.hasRoute<TransactionRoute>() ||
             destination.hasRoute<TransactionHistoryRoute>() ||
+            destination.hasRoute<PersonalHistoryRoute>() ||
+            destination.hasRoute<FamilyHistoryRoute>() ||
+            destination.hasRoute<WalletHistoryRoute>() ||
             destination.hasRoute<WalletDetailRoute>() ||
             destination.hasRoute<ManageCategoriesRoute>() ||
             destination.hasRoute<CreateFamilyWalletRoute>()
@@ -66,6 +75,15 @@ fun KeuTrackNavHost(
             }
             destination.hasRoute<TransactionHistoryRoute>() -> {
                 appState.stashPendingDeepLink(entry.toRoute<TransactionHistoryRoute>())
+            }
+            destination.hasRoute<PersonalHistoryRoute>() -> {
+                appState.stashPendingDeepLink(entry.toRoute<PersonalHistoryRoute>())
+            }
+            destination.hasRoute<FamilyHistoryRoute>() -> {
+                appState.stashPendingDeepLink(entry.toRoute<FamilyHistoryRoute>())
+            }
+            destination.hasRoute<WalletHistoryRoute>() -> {
+                appState.stashPendingDeepLink(entry.toRoute<WalletHistoryRoute>())
             }
         }
         appState.navigateAndResetStack { navOpt ->
@@ -119,10 +137,10 @@ fun KeuTrackNavHost(
                 onAddTransaction = { navController.navigateToTransaction() },
                 onViewAllTransactions = { navController.navigateToTransactionHistory() },
                 onViewAllPersonalHistory = {
-                    navController.navigateToTransactionHistory(personalOnly = true)
+                    navController.navigateToPersonalHistory()
                 },
                 onViewAllFamilyHistory = {
-                    navController.navigateToTransactionHistory(familyOnly = true)
+                    navController.navigateToFamilyHistory()
                 },
                 onWalletClick = { walletId ->
                     navController.navigateToWalletDetail(walletId)
@@ -137,6 +155,9 @@ fun KeuTrackNavHost(
             onBack = { navController.popBackStack() },
             onManageCategories = { walletId ->
                 navController.navigateToManageCategories(walletId)
+            },
+            onHistoryClick = { walletId ->
+                navController.navigateToWalletHistory(walletId)
             },
         )
 

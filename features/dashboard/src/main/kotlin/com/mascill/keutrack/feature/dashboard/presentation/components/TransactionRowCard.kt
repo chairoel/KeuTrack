@@ -26,11 +26,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.mascill.keutrack.core.designsystem.component.KeuTrackCard
+import com.mascill.keutrack.core.designsystem.component.categoryIconVector
+import com.mascill.keutrack.core.designsystem.component.parseCategoryColor
 import com.mascill.keutrack.core.designsystem.theme.KeuTrackTheme
 import com.mascill.keutrack.core.domain.model.SyncStatus
 import com.mascill.keutrack.feature.dashboard.presentation.model.DefaultDashboardMockContent
 import com.mascill.keutrack.feature.dashboard.presentation.model.TransactionRowUi
-import com.mascill.keutrack.feature.dashboard.presentation.model.toImageVector
 
 private const val DASH_TXN_ROW_PH = 14
 private const val DASH_TXN_ROW_PV = 12
@@ -93,9 +94,9 @@ fun TransactionRowCard(
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    imageVector = row.categoryIcon.toImageVector(),
+                    imageVector = categoryIconVector(row.categoryIconKey),
                     contentDescription = null,
-                    tint = semantic.primary,
+                    tint = parseCategoryColor(row.categoryColorHex),
                     modifier = Modifier.size(DASH_TXN_ICON_SIZE.dp),
                 )
                 if (syncVisual != null) {

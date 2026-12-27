@@ -20,6 +20,7 @@ interface TransactionDao {
           AND (:userId IS NULL OR userId = :userId)
           AND (:type IS NULL OR type = :type)
           AND (:categoryId IS NULL OR categoryId = :categoryId)
+          AND (:categoryIdsEmpty = 1 OR categoryId IN (:categoryIds))
           AND (:startMs IS NULL OR dateEpochMs >= :startMs)
           AND (:endMs IS NULL OR dateEpochMs <= :endMs)
         ORDER BY dateEpochMs DESC
@@ -35,6 +36,8 @@ interface TransactionDao {
         endMs: Long?,
         limit: Int,
         userId: String?,
+        categoryIdsEmpty: Int,
+        categoryIds: List<String>,
     ): Flow<List<TransactionEntity>>
 
     @Query(
@@ -43,6 +46,7 @@ interface TransactionDao {
         WHERE (:walletId IS NULL OR walletId = :walletId)
           AND (:familyId IS NULL OR familyId = :familyId)
           AND (:userId IS NULL OR userId = :userId)
+          AND (:categoryIdsEmpty = 1 OR categoryId IN (:categoryIds))
           AND (:startMs IS NULL OR dateEpochMs >= :startMs)
           AND (:endMs IS NULL OR dateEpochMs <= :endMs)
         GROUP BY type
@@ -54,6 +58,8 @@ interface TransactionDao {
         startMs: Long?,
         endMs: Long?,
         userId: String?,
+        categoryIdsEmpty: Int,
+        categoryIds: List<String>,
     ): Flow<List<AmountByTypeRow>>
 
     @Query("SELECT * FROM transactions ORDER BY dateEpochMs DESC LIMIT :limit")

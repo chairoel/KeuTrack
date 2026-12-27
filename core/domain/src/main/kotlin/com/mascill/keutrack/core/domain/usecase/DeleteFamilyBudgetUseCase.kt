@@ -34,6 +34,11 @@ class DeleteFamilyBudgetUseCase @Inject constructor(
                     IllegalStateException("Target ini bukan milik keluarga Anda"),
                 )
             }
+            if (!budget.walletId.isNullOrBlank()) {
+                return Result.failure(
+                    IllegalStateException("Target ini milik wallet, bukan keluarga"),
+                )
+            }
             budgetRepository.deleteBudget(budgetId)
             Result.success(Unit)
         } catch (e: CancellationException) {

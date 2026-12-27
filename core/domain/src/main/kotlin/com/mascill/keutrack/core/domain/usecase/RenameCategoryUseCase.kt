@@ -1,6 +1,8 @@
 package com.mascill.keutrack.core.domain.usecase
 
 import com.mascill.keutrack.core.domain.model.Category
+import com.mascill.keutrack.core.domain.model.CategoryColors
+import com.mascill.keutrack.core.domain.model.CategoryIcons
 import com.mascill.keutrack.core.domain.repository.CategoryRepository
 import com.mascill.keutrack.core.domain.repository.UserRepository
 import com.mascill.keutrack.core.domain.repository.WalletRepository
@@ -14,7 +16,12 @@ class RenameCategoryUseCase @Inject constructor(
     private val walletRepository: WalletRepository,
     private val categoryRepository: CategoryRepository,
 ) {
-    suspend operator fun invoke(categoryId: String, name: String): Result<Category> {
+    suspend operator fun invoke(
+        categoryId: String,
+        name: String,
+        icon: String? = null,
+        color: String? = null,
+    ): Result<Category> {
         val trimmed = name.trim()
         categoryNameError(trimmed)?.let { return Result.failure(IllegalArgumentException(it)) }
 
@@ -33,7 +40,12 @@ class RenameCategoryUseCase @Inject constructor(
                     IllegalStateException("Anda tidak bisa mengubah kategori wallet ini"),
                 )
             }
-            val renamed = category.copy(name = trimmed)
+            val renamed =
+                category.copy(
+                    name = trimmed,
+                    icon = icon?.let(CategoryIcons::normalize) ?: category.icon,
+                    color = color?.let(CategoryColors::normalize) ?: category.color,
+                )
             categoryRepository.saveCategory(renamed)
             Result.success(renamed)
         } catch (e: CancellationException) {

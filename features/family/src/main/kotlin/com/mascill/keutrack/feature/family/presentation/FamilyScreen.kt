@@ -44,7 +44,6 @@ import com.mascill.keutrack.core.designsystem.model.KeuTrackButtonStyle
 import com.mascill.keutrack.core.designsystem.theme.KeuTrackTheme
 import com.mascill.keutrack.feature.family.presentation.budget.FamilyBudgetTargetSheet
 import com.mascill.keutrack.feature.family.presentation.components.FamilyBreakdownCard
-import com.mascill.keutrack.feature.family.presentation.components.FamilyHistoryLogSection
 import com.mascill.keutrack.feature.family.presentation.components.FamilyMonthStepper
 import com.mascill.keutrack.feature.family.presentation.components.FamilySavingTogetherCard
 import com.mascill.keutrack.feature.family.presentation.components.FamilySharedBudgetsCard
@@ -78,7 +77,6 @@ private const val FAM_INVITE_BANNER_PREFIX = "Kode undangan keluarga: "
 @Composable
 fun FamilyRouting(
     onAddTransaction: () -> Unit = {},
-    onViewAllTransactions: () -> Unit = {},
     onWalletClick: (String) -> Unit = {},
     onAddFamilyWallet: () -> Unit = {},
     viewModel: FamilyViewModel = hiltViewModel(),
@@ -91,7 +89,6 @@ fun FamilyRouting(
 
     FamilyScreen(
         uiState = uiState,
-        onViewAllHistoryClick = onViewAllTransactions,
         onAdjustTargetsClick = viewModel::onAdjustTargetsClick,
         onBudgetRowClick = viewModel::onBudgetRowClick,
         onSheetCategorySelected = viewModel::onSheetCategorySelected,
@@ -112,12 +109,11 @@ fun FamilyRouting(
 }
 
 /**
- * Family Insights — shared spending breakdown, budgets, history, and membership.
+ * Family Insights — shared spending breakdown, budgets, and membership.
  */
 @Composable
 fun FamilyScreen(
     uiState: FamilyUIState,
-    onViewAllHistoryClick: () -> Unit = {},
     onAdjustTargetsClick: () -> Unit = {},
     onBudgetRowClick: (String) -> Unit = {},
     onSheetCategorySelected: (String) -> Unit = {},
@@ -258,13 +254,6 @@ fun FamilyScreen(
                                 onHeroWidthChanged = { heroWidth = it },
                                 onAdjustTargetsClick = onAdjustTargetsClick,
                                 onBudgetRowClick = onBudgetRowClick,
-                            )
-                        }
-
-                        item {
-                            FamilyHistoryLogSection(
-                                historyRows = uiState.historyRows,
-                                onViewAllClick = onViewAllHistoryClick,
                             )
                         }
 

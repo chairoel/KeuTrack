@@ -24,6 +24,8 @@ fun ManageCategoriesRouting(
         editor = editor,
         onNameChanged = viewModel::onNameChanged,
         onTypeChanged = viewModel::onTypeChanged,
+        onIconChanged = viewModel::onIconChanged,
+        onColorChanged = viewModel::onColorChanged,
         onSave = viewModel::onSave,
         onArchiveClick = viewModel::onArchiveClick,
         onDismiss = viewModel::onDismissEditor,

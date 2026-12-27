@@ -8,11 +8,13 @@ import androidx.compose.material.AlertDialog
 import androidx.compose.material.Text
 import androidx.compose.material.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.mascill.keutrack.core.designsystem.component.KeuTrackTextField
 import com.mascill.keutrack.core.designsystem.theme.KeuTrackTheme
+import com.mascill.keutrack.core.domain.usecase.RenameFamilyWalletUseCase
 
 private const val RENAME_DIALOG_TITLE = "Rename wallet"
 private const val RENAME_DIALOG_LABEL = "Nama wallet"
@@ -48,6 +50,15 @@ fun RenameWalletDialog(
                     onValueChange = onNameChanged,
                     label = RENAME_DIALOG_LABEL,
                     isError = errorMessage != null,
+                )
+                Text(
+                    text = "${name.length}/${RenameFamilyWalletUseCase.MAX_NAME_LENGTH}",
+                    style = typography.bodyRegular12,
+                    color = semantic.onSurfaceVariant,
+                    modifier =
+                        Modifier
+                            .align(Alignment.End)
+                            .padding(top = 8.dp),
                 )
                 errorMessage?.let { message ->
                     Text(

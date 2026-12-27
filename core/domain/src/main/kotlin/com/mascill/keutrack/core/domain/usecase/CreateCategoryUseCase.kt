@@ -1,6 +1,8 @@
 package com.mascill.keutrack.core.domain.usecase
 
 import com.mascill.keutrack.core.domain.model.Category
+import com.mascill.keutrack.core.domain.model.CategoryColors
+import com.mascill.keutrack.core.domain.model.CategoryIcons
 import com.mascill.keutrack.core.domain.model.CategoryType
 import com.mascill.keutrack.core.domain.model.SyncStatus
 import com.mascill.keutrack.core.domain.model.WalletType
@@ -21,6 +23,8 @@ class CreateCategoryUseCase @Inject constructor(
         walletId: String,
         name: String,
         type: CategoryType,
+        icon: String = CategoryIcons.DEFAULT,
+        color: String = CategoryColors.DEFAULT,
     ): Result<Category> {
         val trimmed = name.trim()
         categoryNameError(trimmed)?.let { return Result.failure(IllegalArgumentException(it)) }
@@ -42,8 +46,8 @@ class CreateCategoryUseCase @Inject constructor(
                     userId = wallet.ownerId,
                     familyId = wallet.familyId.takeIf { wallet.type == WalletType.FAMILY },
                     name = trimmed,
-                    icon = CUSTOM_ICON,
-                    color = CUSTOM_COLOR,
+                    icon = CategoryIcons.normalize(icon),
+                    color = CategoryColors.normalize(color),
                     type = type,
                     syncStatus = SyncStatus.PENDING,
                 )
@@ -54,10 +58,5 @@ class CreateCategoryUseCase @Inject constructor(
         } catch (e: Exception) {
             Result.failure(e)
         }
-    }
-
-    private companion object {
-        const val CUSTOM_ICON = "MoreHoriz"
-        const val CUSTOM_COLOR = "#78909C"
     }
 }

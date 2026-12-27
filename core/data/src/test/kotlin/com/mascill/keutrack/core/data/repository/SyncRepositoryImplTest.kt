@@ -276,9 +276,9 @@ class SyncRepositoryImplTest {
                 oldWalletId = "w-1",
                 oldWalletDelta = 100_000L,
                 newWalletDelta = -150_000L,
-                oldBudgetId = "b-food",
+                oldBudgetIds = listOf("b-food"),
                 oldBudgetDelta = -100_000L,
-                newBudgetId = "b-food",
+                newBudgetIds = listOf("b-food"),
                 newBudgetDelta = 150_000L,
                 summaries = match { it.size == 1 },
             )
@@ -301,9 +301,9 @@ class SyncRepositoryImplTest {
                 oldWalletId = null,
                 oldWalletDelta = 0L,
                 newWalletDelta = -150_000L,
-                oldBudgetId = null,
+                oldBudgetIds = emptyList(),
                 oldBudgetDelta = 0L,
-                newBudgetId = null,
+                newBudgetIds = emptyList(),
                 newBudgetDelta = 0L,
                 summaries = match { it.size == 1 },
             )
@@ -326,9 +326,9 @@ class SyncRepositoryImplTest {
                 oldWalletId = "w-1",
                 oldWalletDelta = 100_000L,
                 newWalletDelta = -100_000L,
-                oldBudgetId = any(),
+                oldBudgetIds = any(),
                 oldBudgetDelta = any(),
-                newBudgetId = any(),
+                newBudgetIds = any(),
                 newBudgetDelta = any(),
                 summaries = any(),
             )
@@ -350,14 +350,99 @@ class SyncRepositoryImplTest {
                 oldWalletId = "w-1",
                 oldWalletDelta = 100_000L,
                 newWalletDelta = -100_000L,
-                oldBudgetId = any(),
+                oldBudgetIds = any(),
                 oldBudgetDelta = any(),
-                newBudgetId = any(),
+                newBudgetIds = any(),
                 newBudgetDelta = any(),
                 summaries = any(),
             )
         }
         coVerify { transactionLocal.updateSyncStatus("tx-1", SyncStatus.SYNCED) }
+    }
+
+    @Test
+    fun `syncPendingTransactions family default expense increments family and wallet budgets`() = runTest {
+        val local =
+            pendingExpense(amount = 15_000L, categoryId = "w-anak_cat_makanan")
+                .copy(walletId = "w-anak", familyId = "fam-1")
+        stubPendingUpsert(local = local, remote = null)
+        coEvery {
+            budgetLocal.getByMonthCategoryAndFamily("2026-08", "cat_makanan", "fam-1")
+        } returns familyBudgetEntity(syncStatus = SyncStatus.SYNCED.name).copy(
+            id = "b-fam",
+            categoryId = "cat_makanan",
+            walletId = null,
+            month = "2026-08",
+        )
+        coEvery {
+            budgetLocal.getByMonthWalletAndCategory("2026-08", "w-anak", "w-anak_cat_makanan")
+        } returns familyBudgetEntity(syncStatus = SyncStatus.SYNCED.name).copy(
+            id = "b-wallet",
+            categoryId = "w-anak_cat_makanan",
+            walletId = "w-anak",
+            month = "2026-08",
+        )
+
+        repo.syncPendingTransactions()
+
+        coVerify {
+            transactionRemote.upsertTransactionWithSideEffects(
+                transaction = match { it.familyId == "fam-1" && it.categoryId == "w-anak_cat_makanan" },
+                remoteSnapshot = null,
+                oldWalletId = null,
+                oldWalletDelta = 0L,
+                newWalletDelta = -15_000L,
+                oldBudgetIds = emptyList(),
+                oldBudgetDelta = 0L,
+                newBudgetIds = listOf("b-fam", "b-wallet"),
+                newBudgetDelta = 15_000L,
+                summaries = any(),
+            )
+        }
+    }
+
+    @Test
+    fun `syncPendingTransactions skips increment when budget was created after the expense`() = runTest {
+        val local =
+            pendingExpense(amount = 15_000L, categoryId = "w-anak_cat_makanan")
+                .copy(walletId = "w-anak", familyId = "fam-1")
+        stubPendingUpsert(local = local, remote = null)
+        val laterBudgetCreatedAt = Instant.parse("2026-08-17T00:00:00Z").toEpochMilli()
+        coEvery {
+            budgetLocal.getByMonthCategoryAndFamily("2026-08", "cat_makanan", "fam-1")
+        } returns familyBudgetEntity(syncStatus = SyncStatus.SYNCED.name).copy(
+            id = "b-fam",
+            categoryId = "cat_makanan",
+            walletId = null,
+            month = "2026-08",
+            createdAtEpochMs = laterBudgetCreatedAt,
+        )
+        coEvery {
+            budgetLocal.getByMonthWalletAndCategory("2026-08", "w-anak", "w-anak_cat_makanan")
+        } returns familyBudgetEntity(syncStatus = SyncStatus.SYNCED.name).copy(
+            id = "b-wallet",
+            categoryId = "w-anak_cat_makanan",
+            walletId = "w-anak",
+            month = "2026-08",
+            createdAtEpochMs = laterBudgetCreatedAt,
+        )
+
+        repo.syncPendingTransactions()
+
+        coVerify {
+            transactionRemote.upsertTransactionWithSideEffects(
+                transaction = match { it.id == "tx-1" },
+                remoteSnapshot = null,
+                oldWalletId = null,
+                oldWalletDelta = 0L,
+                newWalletDelta = -15_000L,
+                oldBudgetIds = emptyList(),
+                oldBudgetDelta = 0L,
+                newBudgetIds = emptyList(),
+                newBudgetDelta = 0L,
+                summaries = any(),
+            )
+        }
     }
 
     @Test
@@ -386,7 +471,7 @@ class SyncRepositoryImplTest {
             transactionRemote.deleteTransactionWithReverse(
                 transactionId = "tx-1",
                 expected = match { it.id == "tx-1" && it.amount == 15_000L },
-                budgetId = "b-food",
+                budgetIds = listOf("b-food"),
                 budgetDelta = -15_000L,
                 walletDelta = 15_000L,
                 summaries = match { it.size == 1 },
@@ -412,7 +497,7 @@ class SyncRepositoryImplTest {
                         it.amount == 15_000L &&
                         it.walletId == "w-1"
                 },
-                budgetId = any(),
+                budgetIds = any(),
                 budgetDelta = any(),
                 walletDelta = 15_000L,
                 summaries = any(),
@@ -435,7 +520,7 @@ class SyncRepositoryImplTest {
             transactionRemote.deleteTransactionWithReverse(
                 transactionId = "tx-1",
                 expected = any(),
-                budgetId = any(),
+                budgetIds = any(),
                 budgetDelta = any(),
                 walletDelta = any(),
                 summaries = any(),
@@ -448,9 +533,9 @@ class SyncRepositoryImplTest {
                 oldWalletId = any(),
                 oldWalletDelta = any(),
                 newWalletDelta = any(),
-                oldBudgetId = any(),
+                oldBudgetIds = any(),
                 oldBudgetDelta = any(),
-                newBudgetId = any(),
+                newBudgetIds = any(),
                 newBudgetDelta = any(),
                 summaries = any(),
             )
@@ -465,7 +550,7 @@ class SyncRepositoryImplTest {
                 transactionRemote.deleteTransactionWithReverse(
                     transactionId = any(),
                     expected = any(),
-                    budgetId = any(),
+                    budgetIds = any(),
                     budgetDelta = any(),
                     walletDelta = any(),
                     summaries = any(),
@@ -492,6 +577,9 @@ class SyncRepositoryImplTest {
         coEvery { transactionRemote.getById("tx-1") } returns null
         coEvery { budgetLocal.getByMonthCategoryPersonal(any(), any()) } returns null
         coEvery { budgetLocal.getByMonthCategoryAndFamily(any(), any(), any()) } returns null
+        coEvery { budgetLocal.getByMonthWalletAndCategory(any(), any(), any()) } returns null
+        coEvery { walletLocal.getById(any()) } returns null
+        coEvery { categoryLocal.getById(any()) } returns null
         coEvery { summaryLocal.getByPeriod(any(), any()) } returns null
 
         repo.syncPendingTransactions()
@@ -500,7 +588,7 @@ class SyncRepositoryImplTest {
             transactionRemote.deleteTransactionWithReverse(
                 transactionId = "tx-del",
                 expected = any(),
-                budgetId = any(),
+                budgetIds = any(),
                 budgetDelta = any(),
                 walletDelta = any(),
                 summaries = any(),
@@ -511,9 +599,9 @@ class SyncRepositoryImplTest {
                 oldWalletId = any(),
                 oldWalletDelta = any(),
                 newWalletDelta = any(),
-                oldBudgetId = any(),
+                oldBudgetIds = any(),
                 oldBudgetDelta = any(),
-                newBudgetId = any(),
+                newBudgetIds = any(),
                 newBudgetDelta = any(),
                 summaries = any(),
             )
@@ -649,6 +737,53 @@ class SyncRepositoryImplTest {
     }
 
     @Test
+    fun `syncFamilyData clears walletId on pulled family default budgets`() = runTest {
+        stubFamilyPull()
+        val remote =
+            familyBudget(id = "b-fam").copy(categoryId = "cat_makanan", walletId = "w-fam")
+        coEvery { budgetRemote.getByFamilyId("fam-1", currentMonthKey()) } returns listOf(remote)
+        coEvery { budgetRemote.getByFamilyId("fam-1", priorMonthKey()) } returns emptyList()
+        coEvery { budgetLocal.getById("b-fam") } returns null
+
+        repo.syncFamilyData("fam-1")
+
+        coVerify {
+            budgetLocal.upsert(
+                match { entity ->
+                    entity.id == "b-fam" &&
+                        entity.categoryId == "cat_makanan" &&
+                        entity.walletId == null
+                },
+            )
+        }
+    }
+
+    @Test
+    fun `syncFamilyData keeps walletId on pulled wallet budgets`() = runTest {
+        stubFamilyPull()
+        val remote =
+            familyBudget(id = "b-wallet").copy(
+                categoryId = "w-anak_cat_makanan",
+                walletId = "w-anak",
+            )
+        coEvery { budgetRemote.getByFamilyId("fam-1", currentMonthKey()) } returns listOf(remote)
+        coEvery { budgetRemote.getByFamilyId("fam-1", priorMonthKey()) } returns emptyList()
+        coEvery { budgetLocal.getById("b-wallet") } returns null
+
+        repo.syncFamilyData("fam-1")
+
+        coVerify {
+            budgetLocal.upsert(
+                match { entity ->
+                    entity.id == "b-wallet" &&
+                        entity.categoryId == "w-anak_cat_makanan" &&
+                        entity.walletId == "w-anak"
+                },
+            )
+        }
+    }
+
+    @Test
     fun `syncFamilyData skips budget overwrite when local is pending`() = runTest {
         stubFamilyPull()
         coEvery { budgetRemote.getByFamilyId("fam-1", currentMonthKey()) } returns
@@ -705,7 +840,7 @@ class SyncRepositoryImplTest {
                 id = any(),
                 walletId = any(),
                 walletDelta = any(),
-                budgetId = any(),
+                budgetIds = any(),
                 budgetDelta = any(),
                 summaryUpsert = any(),
                 pendingDelete = any(),
@@ -728,7 +863,7 @@ class SyncRepositoryImplTest {
                 id = "tx-orphan",
                 walletId = "w-fam",
                 walletDelta = -5_000_000L,
-                budgetId = any(),
+                budgetIds = any(),
                 budgetDelta = any(),
                 summaryUpsert = any(),
                 pendingDelete = null,
@@ -752,7 +887,7 @@ class SyncRepositoryImplTest {
                 id = any(),
                 walletId = any(),
                 walletDelta = any(),
-                budgetId = any(),
+                budgetIds = any(),
                 budgetDelta = any(),
                 summaryUpsert = any(),
                 pendingDelete = any(),
@@ -778,7 +913,7 @@ class SyncRepositoryImplTest {
                 id = any(),
                 walletId = any(),
                 walletDelta = any(),
-                budgetId = any(),
+                budgetIds = any(),
                 budgetDelta = any(),
                 summaryUpsert = any(),
                 pendingDelete = any(),
@@ -799,7 +934,7 @@ class SyncRepositoryImplTest {
                 id = "tx-orphan",
                 walletId = "w-fam",
                 walletDelta = -5_000_000L,
-                budgetId = any(),
+                budgetIds = any(),
                 budgetDelta = any(),
                 summaryUpsert = any(),
                 pendingDelete = null,
@@ -1010,7 +1145,7 @@ class SyncRepositoryImplTest {
                 id = "tx-orphan",
                 walletId = "w-old",
                 walletDelta = -20_000L,
-                budgetId = any(),
+                budgetIds = any(),
                 budgetDelta = any(),
                 summaryUpsert = null,
                 pendingDelete = null,
@@ -1098,6 +1233,9 @@ class SyncRepositoryImplTest {
         coEvery { transactionRemote.getById(local.id) } returns remote
         coEvery { budgetLocal.getByMonthCategoryPersonal(any(), any()) } returns null
         coEvery { budgetLocal.getByMonthCategoryAndFamily(any(), any(), any()) } returns null
+        coEvery { budgetLocal.getByMonthWalletAndCategory(any(), any(), any()) } returns null
+        coEvery { walletLocal.getById(any()) } returns null
+        coEvery { categoryLocal.getById(any()) } returns null
         coEvery { summaryLocal.getByPeriod(any(), any()) } returns null
     }
 
@@ -1110,6 +1248,9 @@ class SyncRepositoryImplTest {
         coEvery { transactionRemote.getById(outbox.id) } returns remote
         coEvery { budgetLocal.getByMonthCategoryPersonal(any(), any()) } returns null
         coEvery { budgetLocal.getByMonthCategoryAndFamily(any(), any(), any()) } returns null
+        coEvery { budgetLocal.getByMonthWalletAndCategory(any(), any(), any()) } returns null
+        coEvery { walletLocal.getById(any()) } returns null
+        coEvery { categoryLocal.getById(any()) } returns null
         coEvery { summaryLocal.getByPeriod(any(), any()) } returns null
     }
 

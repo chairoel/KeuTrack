@@ -4,17 +4,16 @@ import android.content.res.Configuration
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material.CircularProgressIndicator
 import androidx.compose.material.Icon
 import androidx.compose.material.IconButton
@@ -24,23 +23,22 @@ import androidx.compose.material.Text
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.mascill.keutrack.core.designsystem.component.KeuTrackButton
-import com.mascill.keutrack.core.designsystem.component.KeuTrackCard
+import com.mascill.keutrack.core.designsystem.component.KeuTrackCategoryChip
 import com.mascill.keutrack.core.designsystem.component.KeuTrackTopBar
 import com.mascill.keutrack.core.designsystem.theme.KeuTrackTheme
 import com.mascill.keutrack.core.domain.model.CategoryType
 
 private const val MANAGE_TITLE = "Kategori wallet"
 private const val MANAGE_ADD = "Tambah kategori"
-private const val MANAGE_DEFAULT = "Bawaan"
-private const val MANAGE_CUSTOM = "Kustom"
 private const val MANAGE_PH = 20
 private const val MANAGE_SPACING = 12
+private const val MANAGE_GRID_COLUMNS = 5
 
 @Composable
 fun ManageCategoriesScreen(
@@ -90,7 +88,9 @@ fun ManageCategoriesScreen(
                 CircularProgressIndicator(color = KeuTrackTheme.semanticColors.primary)
             }
         } else {
-            LazyColumn(
+            val sections = remember(uiState.categories) { uiState.categories.toCategorySections() }
+            LazyVerticalGrid(
+                columns = GridCells.Fixed(MANAGE_GRID_COLUMNS),
                 modifier =
                     Modifier
                         .fillMaxSize()
@@ -98,21 +98,39 @@ fun ManageCategoriesScreen(
                         .padding(innerPadding)
                         .navigationBarsPadding(),
                 contentPadding = PaddingValues(horizontal = MANAGE_PH.dp, vertical = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(MANAGE_SPACING.dp),
                 verticalArrangement = Arrangement.spacedBy(MANAGE_SPACING.dp),
             ) {
-                items(uiState.categories, key = { it.id }) { category ->
-                    CategoryRow(
-                        category = category,
-                        onClick =
-                            if (uiState.canManage) {
-                                { onCategoryClick(category.id) }
-                            } else {
-                                null
+                sections.forEachIndexed { index, section ->
+                    item(
+                        key = "section-${section.type.value}",
+                        span = { GridItemSpan(maxLineSpan) },
+                    ) {
+                        Text(
+                            text = categoryTypeLabel(section.type),
+                            style = KeuTrackTheme.typography.headingBold20,
+                            color = KeuTrackTheme.textColors.title,
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = if (index == 0) 0.dp else 8.dp),
+                        )
+                    }
+                    items(section.categories, key = { it.id }) { category ->
+                        KeuTrackCategoryChip(
+                            label = category.name,
+                            selected = false,
+                            onClick = {
+                                if (uiState.canManage) onCategoryClick(category.id)
                             },
-                    )
+                            icon = categoryIcon(category.iconKey),
+                            containerColor = categoryColor(category.colorHex),
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
                 }
                 if (uiState.canManage) {
-                    item {
+                    item(span = { GridItemSpan(maxLineSpan) }) {
                         KeuTrackButton(
                             text = MANAGE_ADD,
                             onClick = onAddClick,
@@ -121,49 +139,6 @@ fun ManageCategoriesScreen(
                     }
                 }
             }
-        }
-    }
-}
-
-@Composable
-private fun CategoryRow(
-    category: CategoryItemUi,
-    onClick: (() -> Unit)?,
-) {
-    val typography = KeuTrackTheme.typography
-    val textColors = KeuTrackTheme.textColors
-
-    KeuTrackCard(modifier = Modifier.fillMaxWidth(), onClick = onClick) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(MANAGE_SPACING.dp),
-        ) {
-            Icon(
-                imageVector = categoryIcon(category.iconKey),
-                contentDescription = null,
-                tint = categoryColor(category.colorHex),
-                modifier = Modifier.size(24.dp),
-            )
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = category.name,
-                    style = typography.bodyBold16,
-                    color = textColors.title,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    text = categoryTypeLabel(category.type),
-                    style = typography.bodyRegular12,
-                    color = textColors.body,
-                )
-            }
-            Text(
-                text = if (category.isDefault) MANAGE_DEFAULT else MANAGE_CUSTOM,
-                style = typography.bodyRegular12,
-                color = textColors.body,
-            )
         }
     }
 }
