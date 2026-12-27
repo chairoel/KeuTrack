@@ -220,6 +220,68 @@ class DashboardViewModelTest {
         }
 
     @Test
+    fun `onRefresh pulls personal and family data then retries pending sync`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            stubHappyPath()
+            val vm = createViewModel()
+
+            vm.onRefresh()
+            advanceUntilIdle()
+
+            coVerify(exactly = 1) { syncPersonalData() }
+            coVerify(exactly = 1) { syncFamilyData() }
+            coVerify(exactly = 1) { retryPendingSync() }
+        }
+
+    @Test
+    fun `onRefresh shows refreshing then clears it`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            stubHappyPath()
+            val pullGate = CompletableDeferred<Unit>()
+            coEvery { syncPersonalData() } coAnswers {
+                pullGate.await()
+                Result.success(Unit)
+            }
+            val vm = createViewModel()
+
+            vm.uiState.test {
+                assertThat(awaitItem().isLoading).isTrue()
+                advanceUntilIdle()
+                awaitUntil { !it.isLoading }
+
+                vm.onRefresh()
+                advanceUntilIdle()
+                assertThat(awaitUntil { it.isRefreshing }.isRefreshing).isTrue()
+
+                pullGate.complete(Unit)
+                advanceUntilIdle()
+                assertThat(awaitUntil { !it.isRefreshing }.isRefreshing).isFalse()
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `onRefresh ignores a second pull while refresh is in flight`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            stubHappyPath()
+            val pullGate = CompletableDeferred<Unit>()
+            coEvery { syncPersonalData() } coAnswers {
+                pullGate.await()
+                Result.success(Unit)
+            }
+            val vm = createViewModel()
+
+            vm.onRefresh()
+            advanceUntilIdle()
+            vm.onRefresh()
+            pullGate.complete(Unit)
+            advanceUntilIdle()
+
+            coVerify(exactly = 1) { syncPersonalData() }
+            coVerify(exactly = 1) { syncFamilyData() }
+        }
+
+    @Test
     fun `onScreenRendered still retries push when personal pull fails`() =
         runTest(mainDispatcherRule.testDispatcher) {
             stubHappyPath()

@@ -23,6 +23,7 @@ import com.mascill.keutrack.feature.dashboard.presentation.model.DashboardUIStat
 import com.mascill.keutrack.feature.dashboard.presentation.model.DashboardUiMapper
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -56,7 +57,9 @@ class DashboardViewModel @Inject constructor(
     private val _syncError = MutableStateFlow<String?>(null)
     private val _isPersonalWalletSyncing = MutableStateFlow(false)
     private val _isFamilyWalletSyncing = MutableStateFlow(false)
+    private val _isRefreshing = MutableStateFlow(false)
     private val _isFamilyWalletsExpanded = MutableStateFlow(false)
+    private var refreshJob: Job? = null
 
     private val periodTotalsFlow =
         observePeriodPreferences().flatMapLatest { prefs ->
@@ -96,8 +99,9 @@ class DashboardViewModel @Inject constructor(
                 combine(
                     _isPersonalWalletSyncing,
                     _isFamilyWalletSyncing,
-                ) { personal, family ->
-                    WalletSyncFlags(personal, family)
+                    _isRefreshing,
+                ) { personal, family, refreshing ->
+                    WalletSyncFlags(personal, family, refreshing)
                 },
             ) { user, family, walletUiPreferences, syncError, walletSyncFlags ->
                 DashboardSession(
@@ -107,6 +111,7 @@ class DashboardViewModel @Inject constructor(
                     syncError = syncError,
                     isPersonalWalletSyncing = walletSyncFlags.isPersonalWalletSyncing,
                     isFamilyWalletSyncing = walletSyncFlags.isFamilyWalletSyncing,
+                    isRefreshing = walletSyncFlags.isRefreshing,
                 )
             },
             getWalletSummary(),
@@ -137,6 +142,7 @@ class DashboardViewModel @Inject constructor(
                 isFamilyBalanceVisible = session.walletUiPreferences.isFamilyBalanceVisible,
                 isPersonalWalletSyncing = session.isPersonalWalletSyncing,
                 isFamilyWalletSyncing = session.isFamilyWalletSyncing,
+                isRefreshing = session.isRefreshing,
             )
         }.catch { e ->
             emit(
@@ -156,19 +162,40 @@ class DashboardViewModel @Inject constructor(
      * slices in parallel, then retries push only if Room still has PENDING/FAILED items.
      */
     fun onScreenRendered() {
-        viewModelScope.launch(dispatcher.io) {
-            try {
-                coroutineScope {
-                    launch { pullPersonalWallet() }
-                    launch { pullFamilyWallet() }
+        refresh(showRefreshIndicator = false)
+    }
+
+    /**
+     * Manual pull-to-refresh. Reuses the same pull + pending push path as
+     * [onScreenRendered], and keeps the current Room content on screen.
+     */
+    fun onRefresh() {
+        refresh(showRefreshIndicator = true)
+    }
+
+    private fun refresh(showRefreshIndicator: Boolean) {
+        if (refreshJob?.isActive == true) return
+        refreshJob =
+            viewModelScope.launch(dispatcher.io) {
+                if (showRefreshIndicator) {
+                    _isRefreshing.value = true
                 }
-                retryPendingSync()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                _syncError.value = ERR_SYNC_PERSONAL
+                try {
+                    coroutineScope {
+                        launch { pullPersonalWallet() }
+                        launch { pullFamilyWallet() }
+                    }
+                    retryPendingSync()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    _syncError.value = ERR_SYNC_PERSONAL
+                } finally {
+                    if (showRefreshIndicator) {
+                        _isRefreshing.value = false
+                    }
+                }
             }
-        }
     }
 
     private suspend fun pullPersonalWallet() {
@@ -214,6 +241,7 @@ class DashboardViewModel @Inject constructor(
         val syncError: String?,
         val isPersonalWalletSyncing: Boolean,
         val isFamilyWalletSyncing: Boolean,
+        val isRefreshing: Boolean,
     )
 
     private data class PeriodDashboardBundle(
@@ -225,6 +253,7 @@ class DashboardViewModel @Inject constructor(
     private data class WalletSyncFlags(
         val isPersonalWalletSyncing: Boolean,
         val isFamilyWalletSyncing: Boolean,
+        val isRefreshing: Boolean,
     )
 
     fun onTogglePersonalBalanceVisibility() {
@@ -263,8 +292,8 @@ class DashboardViewModel @Inject constructor(
     private companion object {
         const val ERR_LOAD_FAILED = "Gagal memuat dashboard"
         const val ERR_SYNC_PERSONAL =
-            "Gagal memuat dompet. Coba buka ulang Dashboard."
+            "Gagal memuat dompet. Tarik untuk memuat ulang."
         const val ERR_SYNC_FAMILY =
-            "Gagal memuat dompet keluarga. Coba buka ulang Dashboard."
+            "Gagal memuat dompet keluarga. Tarik untuk memuat ulang."
     }
 }
