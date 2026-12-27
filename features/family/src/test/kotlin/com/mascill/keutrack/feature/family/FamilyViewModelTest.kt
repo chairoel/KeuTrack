@@ -19,7 +19,7 @@ import com.mascill.keutrack.core.domain.repository.WalletRepository
 import com.mascill.keutrack.core.domain.usecase.CreateFamilyGroupUseCase
 import com.mascill.keutrack.core.domain.usecase.DeleteFamilyBudgetUseCase
 import com.mascill.keutrack.core.domain.usecase.GetBudgetProgressUseCase
-import com.mascill.keutrack.core.domain.usecase.GetCategoriesUseCase
+import com.mascill.keutrack.core.domain.usecase.ObserveCategoryLookupUseCase
 import com.mascill.keutrack.core.domain.usecase.GetTransactionsUseCase
 import com.mascill.keutrack.core.domain.usecase.GetWalletSummaryUseCase
 import com.mascill.keutrack.core.domain.usecase.JoinFamilyGroupUseCase
@@ -60,7 +60,7 @@ class FamilyViewModelTest {
     private val getWalletSummary = mockk<GetWalletSummaryUseCase>()
     private val getTransactions = mockk<GetTransactionsUseCase>()
     private val getBudgetProgress = mockk<GetBudgetProgressUseCase>()
-    private val getCategories = mockk<GetCategoriesUseCase>()
+    private val observeCategoryLookup = mockk<ObserveCategoryLookupUseCase>()
     private val createFamilyGroup = mockk<CreateFamilyGroupUseCase>()
     private val joinFamilyGroup = mockk<JoinFamilyGroupUseCase>()
     private val observePeriodPreferences = mockk<ObservePeriodPreferencesUseCase>()
@@ -106,7 +106,7 @@ class FamilyViewModelTest {
         every { familyRepo.observeCurrentFamily() } returns flowOf(null)
         every { getWalletSummary() } returns flowOf(WalletSummary(null, emptyList(), 0L, 0L))
         every { getBudgetProgress(any()) } returns flowOf(emptyList())
-        every { getCategories() } returns flowOf(emptyList())
+        every { observeCategoryLookup() } returns flowOf(emptyList())
         every { getTransactions(any()) } returns flowOf(emptyList())
         every { observePeriodPreferences() } returns flowOf(PeriodPreferences())
         val vm = createViewModel()
@@ -151,7 +151,7 @@ class FamilyViewModelTest {
                 assertThat(awaitItem().canEditBudgets).isTrue()
 
                 vm.onAdjustTargetsClick()
-                vm.onSheetCategorySelected("cat_food")
+                vm.onSheetCategorySelected("cat_makanan")
                 vm.onLimitChanged("1000000")
                 advanceUntilIdle()
                 assertThat(expectMostRecentItem().budgetSheet?.limitInput).isEqualTo("1000000")
@@ -167,7 +167,7 @@ class FamilyViewModelTest {
             coVerify {
                 budgetRepository.createBudget(
                     match {
-                        it.categoryId == "cat_food" &&
+                        it.categoryId == "cat_makanan" &&
                             it.limit == 1_000_000L &&
                             it.month == YearMonth.now().toString() &&
                             it.familyId == "fam-1"
@@ -187,7 +187,7 @@ class FamilyViewModelTest {
             val state = awaitItem()
             assertThat(state.canEditBudgets).isFalse()
             vm.onAdjustTargetsClick()
-            vm.onBudgetRowClick("cat_food")
+            vm.onBudgetRowClick("cat_makanan")
             expectNoEvents()
             assertThat(state.budgetSheet).isNull()
             cancelAndIgnoreRemainingEvents()
@@ -206,9 +206,9 @@ class FamilyViewModelTest {
                 skipItems(1)
                 advanceUntilIdle()
                 awaitItem()
-                vm.onBudgetRowClick("cat_food")
+                vm.onBudgetRowClick("cat_makanan")
                 val sheet = awaitItem().budgetSheet
-                assertThat(sheet?.categoryId).isEqualTo("cat_food")
+                assertThat(sheet?.categoryId).isEqualTo("cat_makanan")
                 assertThat(sheet?.categoryLocked).isTrue()
                 assertThat(sheet?.limitInput).isEqualTo("2000000")
                 assertThat(sheet?.existingBudgetId).isEqualTo("b-1")
@@ -300,7 +300,7 @@ class FamilyViewModelTest {
                 val past = expectMostRecentItem()
                 assertThat(past.canEditBudgets).isFalse()
                 vm.onAdjustTargetsClick()
-                vm.onBudgetRowClick("cat_food")
+                vm.onBudgetRowClick("cat_makanan")
                 expectNoEvents()
                 assertThat(vm.uiState.value.budgetSheet).isNull()
                 vm.onSaveBudget()
@@ -391,7 +391,7 @@ class FamilyViewModelTest {
         every { getWalletSummary() } returns flowOf(WalletSummary(null, wallets, 0L, 0L))
         every { getTransactions(any()) } returns flowOf(emptyList())
         every { getBudgetProgress(any()) } returns flowOf(budgets)
-        every { getCategories() } returns flowOf(emptyList())
+        every { observeCategoryLookup() } returns flowOf(emptyList())
         every { observePeriodPreferences() } returns flowOf(PeriodPreferences(cycleStartDay = cycleStartDay))
     }
 
@@ -403,7 +403,7 @@ class FamilyViewModelTest {
                 walletId = null,
                 familyId = "fam-1",
                 type = TransactionType.EXPENSE,
-                categoryId = "cat_food",
+                categoryId = null,
                 startDate = any(),
                 endDate = any(),
                 limit = 1_000,
@@ -422,7 +422,7 @@ class FamilyViewModelTest {
         getWalletSummary = getWalletSummary,
         getTransactions = getTransactions,
         getBudgetProgress = getBudgetProgress,
-        getCategories = getCategories,
+        observeCategoryLookup = observeCategoryLookup,
         createFamilyGroup = createFamilyGroup,
         joinFamilyGroup = joinFamilyGroup,
         syncFamilyData = syncFamilyData,
@@ -447,7 +447,7 @@ class FamilyViewModelTest {
             id = "b-1",
             userId = "user-1",
             familyId = "fam-1",
-            categoryId = "cat_food",
+            categoryId = "cat_makanan",
             limit = limit,
             spent = 100_000L,
             month = YearMonth.now().toString(),

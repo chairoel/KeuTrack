@@ -9,6 +9,7 @@ import androidx.room.PrimaryKey
     indices = [
         Index("type"),
         Index("isDefault"),
+        Index("walletId"),
     ],
 )
 data class CategoryEntity(
@@ -20,4 +21,8 @@ data class CategoryEntity(
     val color: String,
     val type: String,
     val isDefault: Boolean,
+    val walletId: String,
+    val defaultKey: String?,
+    val archivedAtEpochMs: Long?,
+    val syncStatus: String,
 )

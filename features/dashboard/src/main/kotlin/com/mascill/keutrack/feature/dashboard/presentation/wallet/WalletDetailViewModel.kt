@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.mascill.keutrack.core.common.utils.CommonDispatcher
 import com.mascill.keutrack.core.designsystem.format.CurrencyFormat
+import com.mascill.keutrack.core.domain.model.Category
 import com.mascill.keutrack.core.domain.model.FamilyGroup
 import com.mascill.keutrack.core.domain.model.User
 import com.mascill.keutrack.core.domain.model.Wallet
@@ -13,12 +14,15 @@ import com.mascill.keutrack.core.domain.repository.FamilyRepository
 import com.mascill.keutrack.core.domain.repository.UserRepository
 import com.mascill.keutrack.core.domain.repository.WalletRepository
 import com.mascill.keutrack.core.domain.usecase.ArchiveFamilyWalletUseCase
+import com.mascill.keutrack.core.domain.usecase.CategoryAccess
+import com.mascill.keutrack.core.domain.usecase.GetCategoriesUseCase
 import com.mascill.keutrack.core.domain.usecase.RenameFamilyWalletUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -31,6 +35,7 @@ class WalletDetailViewModel @Inject constructor(
     userRepository: UserRepository,
     familyRepository: FamilyRepository,
     walletRepository: WalletRepository,
+    getCategories: GetCategoriesUseCase,
     private val renameFamilyWallet: RenameFamilyWalletUseCase,
     private val archiveFamilyWallet: ArchiveFamilyWalletUseCase,
     private val dispatcher: CommonDispatcher,
@@ -39,14 +44,22 @@ class WalletDetailViewModel @Inject constructor(
     private val walletId: String = readWalletId(savedStateHandle)
     private val editor = MutableStateFlow(EditorState())
 
+    private val categories =
+        if (walletId.isBlank()) {
+            flowOf(emptyList())
+        } else {
+            getCategories(GetCategoriesUseCase.Params(walletId = walletId))
+        }
+
     val uiState: StateFlow<WalletDetailUIState> =
         combine(
             walletRepository.observeWalletById(walletId),
             userRepository.getCurrentUser(),
             familyRepository.observeCurrentFamily(),
+            categories,
             editor,
-        ) { wallet, user, family, editorState ->
-            toUiState(wallet, user, family, editorState)
+        ) { wallet, user, family, walletCategories, editorState ->
+            toUiState(wallet, user, family, walletCategories, editorState)
         }.stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5_000),
@@ -153,6 +166,7 @@ class WalletDetailViewModel @Inject constructor(
         wallet: Wallet?,
         user: User?,
         family: FamilyGroup?,
+        walletCategories: List<Category>,
         editorState: EditorState,
     ): WalletDetailUIState {
         if (walletId.isBlank() || wallet == null) {
@@ -179,6 +193,8 @@ class WalletDetailViewModel @Inject constructor(
             isFamilyWallet = isFamily,
             isArchived = wallet.isArchived,
             canManage = canManage,
+            categories = walletCategories.toCategoryItems(),
+            canManageCategories = CategoryAccess.canManage(user, wallet),
             showRenameDialog = editorState.showRenameDialog,
             showArchiveDialog = editorState.showArchiveDialog,
             renameInput = editorState.renameInput,

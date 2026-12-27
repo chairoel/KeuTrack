@@ -22,11 +22,17 @@ import com.mascill.keutrack.feature.transaction.presentation.model.EntryTransact
 import com.mascill.keutrack.feature.transaction.presentation.model.NewEntryUIState
 import com.mascill.keutrack.feature.transaction.presentation.model.TransactionUiMapper
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -36,6 +42,7 @@ import java.util.UUID
 import javax.inject.Inject
 import kotlin.coroutines.cancellation.CancellationException
 
+@OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class NewEntryViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
@@ -57,11 +64,29 @@ class NewEntryViewModel @Inject constructor(
         },
     )
 
+    private val walletSummaryFlow =
+        getWalletSummary().shareIn(viewModelScope, SharingStarted.WhileSubscribed(), replay = 1)
+
+    /** Categories follow the selected wallet; archived ones are kept for editing old rows. */
+    private val walletCategoriesFlow =
+        combine(walletSummaryFlow, formState) { summary, draft ->
+            resolveWalletId(summary, draft)
+        }.distinctUntilChanged()
+            .flatMapLatest { walletId ->
+                if (walletId == null) {
+                    flowOf(WalletCategories(walletId = null, categories = emptyList()))
+                } else {
+                    getCategories(
+                        GetCategoriesUseCase.Params(walletId = walletId, includeArchived = true),
+                    ).map { WalletCategories(walletId = walletId, categories = it) }
+                }
+            }
+
     private val data =
         combine(
             userRepository.getCurrentUser(),
-            getWalletSummary(),
-            getCategories(),
+            walletSummaryFlow,
+            walletCategoriesFlow,
         ) { user, walletSummary, categories ->
             EntrySnapshot(user = user, walletSummary = walletSummary, categories = categories)
         }
@@ -69,19 +94,25 @@ class NewEntryViewModel @Inject constructor(
     val uiState: StateFlow<NewEntryUIState> =
         combine(data, formState) { snapshot, draft ->
             val wallets = TransactionUiMapper.toWalletOptions(snapshot.walletSummary)
-            val selectedWalletId =
-                TransactionUiMapper.resolveSelectedWalletId(
-                    summary = snapshot.walletSummary,
-                    selectedWalletId = draft.selectedWalletId,
-                    selectedFamilyId = draft.preservedFamilyId,
-                )
+            val selectedWalletId = resolveWalletId(snapshot.walletSummary, draft)
+            // Right after a wallet switch the list may still belong to the previous one.
+            val walletCategories =
+                snapshot.categories.categories.takeIf {
+                    snapshot.categories.walletId == selectedWalletId
+                }.orEmpty()
+            val pickable =
+                walletCategories.filter {
+                    !it.isArchived ||
+                        (draft.editingTransactionId != null && it.id == draft.selectedCategoryId)
+                }
             val categoriesForKind =
-                TransactionUiMapper.filterCategoriesForKind(snapshot.categories, draft.kind)
+                TransactionUiMapper.filterCategoriesForKind(pickable, draft.kind)
             val categoryUi = TransactionUiMapper.toNewEntryCategories(categoriesForKind)
             val selectedCategoryId =
-                draft.selectedCategoryId
-                    ?.takeIf { id -> categoryUi.any { it.id == id } }
-                    ?: categoryUi.firstOrNull()?.id
+                TransactionUiMapper.resolveSelectedCategoryId(
+                    categories = categoriesForKind,
+                    selectedCategoryId = draft.selectedCategoryId,
+                ) ?: categoryUi.firstOrNull()?.id
             val user = snapshot.user
             val addedByName =
                 user?.displayName?.ifBlank { null }
@@ -126,6 +157,13 @@ class NewEntryViewModel @Inject constructor(
             }
         }
     }
+
+    private fun resolveWalletId(summary: WalletSummary, draft: FormDraft): String? =
+        TransactionUiMapper.resolveSelectedWalletId(
+            summary = summary,
+            selectedWalletId = draft.selectedWalletId,
+            selectedFamilyId = draft.preservedFamilyId,
+        )
 
     fun onKindChanged(kind: EntryTransactionKind) {
         if (uiState.value.isReadOnly) return
@@ -372,6 +410,11 @@ class NewEntryViewModel @Inject constructor(
     private data class EntrySnapshot(
         val user: User?,
         val walletSummary: WalletSummary,
+        val categories: WalletCategories,
+    )
+
+    private data class WalletCategories(
+        val walletId: String?,
         val categories: List<Category>,
     )
 

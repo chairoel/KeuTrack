@@ -356,12 +356,7 @@ fun SettingsScreen(
                 ) { wallet ->
                     SettingsConnectedWalletCard(
                         wallet = wallet,
-                        onClick =
-                            if (wallet.subtitle == "Family") {
-                                { onWalletClick(wallet.id) }
-                            } else {
-                                null
-                            },
+                        onClick = { onWalletClick(wallet.id) },
                     )
                 }
             }

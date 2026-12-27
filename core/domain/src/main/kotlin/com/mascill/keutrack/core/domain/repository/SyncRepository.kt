@@ -4,10 +4,11 @@ interface SyncRepository {
     suspend fun syncPendingTransactions()
     suspend fun syncPendingWallets()
     suspend fun syncPendingBudgets()
+    suspend fun syncPendingCategories()
     suspend fun syncAll()
 
     /**
-     * Pull shared family wallet(s) + recent transactions into Room (Phase 6c).
+     * Pull shared family wallet(s), their categories + recent transactions into Room.
      * Skips overwrite when a local row for the same id is still PENDING.
      */
     suspend fun syncFamilyData(familyId: String)
@@ -20,7 +21,7 @@ interface SyncRepository {
     suspend fun syncPersonalData(userId: String)
 
     /**
-     * True when any wallet, budget, transaction, or pending-delete outbox
+     * True when any wallet, budget, category, transaction, or pending-delete outbox
      * row is PENDING or FAILED.
      */
     suspend fun hasPendingSync(): Boolean

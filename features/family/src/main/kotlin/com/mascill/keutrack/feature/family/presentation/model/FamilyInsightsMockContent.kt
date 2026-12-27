@@ -77,6 +77,7 @@ data class FamilyBudgetRowUi(
     val muted: Boolean,
     val hasLimit: Boolean,
     val barColorHex: String = DEFAULT_BUDGET_BAR_COLOR,
+    val canSetTarget: Boolean = true,
 )
 
 data class FamilyHistoryRowUi(

@@ -43,7 +43,7 @@ class UpsertFamilyBudgetUseCaseTest {
                 walletId = null,
                 familyId = FAMILY_ID,
                 type = TransactionType.EXPENSE,
-                categoryId = CATEGORY_ID,
+                categoryId = null,
                 startDate = null,
                 endDate = null,
                 limit = 1_000,
@@ -115,7 +115,7 @@ class UpsertFamilyBudgetUseCaseTest {
                 walletId = null,
                 familyId = FAMILY_ID,
                 type = TransactionType.EXPENSE,
-                categoryId = CATEGORY_ID,
+                categoryId = null,
                 startDate = null,
                 endDate = null,
                 limit = 1_000,
@@ -136,6 +136,41 @@ class UpsertFamilyBudgetUseCaseTest {
             budgetRepo.createBudget(match { it.spent == 400_000L && it.limit == 1_000_000L })
         }
         coVerify(exactly = 0) { budgetRepo.updateBudget(any()) }
+    }
+
+    @Test
+    fun `seed counts the default category of every family wallet only`() = runTest {
+        every {
+            transactionRepo.observeTransactions(
+                walletId = null,
+                familyId = FAMILY_ID,
+                type = TransactionType.EXPENSE,
+                categoryId = null,
+                startDate = null,
+                endDate = null,
+                limit = 1_000,
+                userId = null,
+            )
+        } returns flowOf(
+            listOf(
+                familyExpense(amount = 100_000L).copy(categoryId = "w-fam_cat_makanan"),
+                familyExpense(amount = 200_000L).copy(categoryId = "w-anak_cat_makanan"),
+                familyExpense(amount = 300_000L).copy(categoryId = "w-fam_cat_transport"),
+                familyExpense(amount = 400_000L).copy(categoryId = "custom-uuid"),
+            ),
+        )
+
+        val result = useCase(params())
+
+        assertThat(result.getOrNull()?.spent).isEqualTo(300_000L)
+    }
+
+    @Test
+    fun `custom category cannot get a family target`() = runTest {
+        val result = useCase(params(categoryId = "custom-uuid"))
+
+        assertThat(result.isFailure).isTrue()
+        coVerify(exactly = 0) { budgetRepo.createBudget(any()) }
     }
 
     @Test
@@ -230,7 +265,7 @@ class UpsertFamilyBudgetUseCaseTest {
     private companion object {
         const val USER_ID = "user-1"
         const val FAMILY_ID = "fam-1"
-        const val CATEGORY_ID = "cat-food"
+        const val CATEGORY_ID = "cat_makanan"
         const val MONTH = "2026-08"
     }
 }

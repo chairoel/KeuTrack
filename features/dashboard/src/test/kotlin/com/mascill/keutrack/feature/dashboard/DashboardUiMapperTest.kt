@@ -48,6 +48,7 @@ class DashboardUiMapperTest {
         )
         val category = Category(
             id = "cat_makanan",
+            walletId = "w-1",
             name = "Makanan",
             icon = "Restaurant",
             color = "#FF7043",

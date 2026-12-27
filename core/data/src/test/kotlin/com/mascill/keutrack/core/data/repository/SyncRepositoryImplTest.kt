@@ -2,23 +2,29 @@ package com.mascill.keutrack.core.data.repository
 
 import com.google.common.truth.Truth.assertThat
 import com.mascill.keutrack.core.data.datasource.firestore.BudgetFirestoreDataSource
+import com.mascill.keutrack.core.data.datasource.firestore.CategoryFirestoreDataSource
 import com.mascill.keutrack.core.data.datasource.firestore.CategorySummaryFirestoreDataSource
 import com.mascill.keutrack.core.data.datasource.firestore.TransactionFirestoreDataSource
 import com.mascill.keutrack.core.data.datasource.firestore.WalletFirestoreDataSource
 import com.mascill.keutrack.core.data.datasource.local.BudgetLocalDataSource
+import com.mascill.keutrack.core.data.datasource.local.CategoryLocalDataSource
 import com.mascill.keutrack.core.data.datasource.local.CategorySummaryLocalDataSource
 import com.mascill.keutrack.core.data.datasource.local.TransactionLocalDataSource
 import com.mascill.keutrack.core.data.datasource.local.WalletLocalDataSource
 import com.mascill.keutrack.core.data.db.entity.BudgetEntity
+import com.mascill.keutrack.core.data.db.entity.CategoryEntity
 import com.mascill.keutrack.core.data.db.entity.PendingTransactionDeleteEntity
 import com.mascill.keutrack.core.data.db.entity.TransactionEntity
 import com.mascill.keutrack.core.data.db.entity.WalletEntity
 import com.mascill.keutrack.core.data.mapper.BudgetMapper
+import com.mascill.keutrack.core.data.mapper.CategoryMapper
 import com.mascill.keutrack.core.data.mapper.CategorySummaryMapper
 import com.mascill.keutrack.core.data.mapper.TransactionMapper
 import com.mascill.keutrack.core.data.mapper.WalletMapper
 import com.mascill.keutrack.core.data.sync.SyncScheduler
 import com.mascill.keutrack.core.domain.model.Budget
+import com.mascill.keutrack.core.domain.model.Category
+import com.mascill.keutrack.core.domain.model.CategoryType
 import com.mascill.keutrack.core.domain.model.PeriodPreferences
 import com.mascill.keutrack.core.domain.model.SyncStatus
 import com.mascill.keutrack.core.domain.model.Transaction
@@ -53,6 +59,9 @@ class SyncRepositoryImplTest {
     private val budgetRemote = mockk<BudgetFirestoreDataSource>(relaxed = true)
     private val summaryRemote = mockk<CategorySummaryFirestoreDataSource>(relaxed = true)
     private val syncScheduler = mockk<SyncScheduler>(relaxed = true)
+    private val categoryLocal = mockk<CategoryLocalDataSource>(relaxed = true)
+    private val categoryRemote = mockk<CategoryFirestoreDataSource>(relaxed = true)
+    private val categorySeeder = mockk<CategorySeeder>(relaxed = true)
     private val periodPreferences = mockk<PeriodPreferencesRepository> {
         every { observe() } returns flowOf(PeriodPreferences(cycleStartDay = 1))
     }
@@ -71,6 +80,97 @@ class SyncRepositoryImplTest {
         summaryMapper = CategorySummaryMapper(),
         syncScheduler = syncScheduler,
         periodPreferences = periodPreferences,
+        categoryLocal = categoryLocal,
+        categoryRemote = categoryRemote,
+        categoryMapper = CategoryMapper(),
+        categorySeeder = categorySeeder,
+    )
+
+    @Test
+    fun `syncPendingCategories marks rows synced after remote upsert`() = runTest {
+        coEvery { categoryLocal.getPending() } returns listOf(pendingCategory())
+
+        repo.syncPendingCategories()
+
+        coVerify { categoryRemote.upsertCategory(match { it.id == "c-1" }) }
+        coVerify { categoryLocal.updateSyncStatus("c-1", SyncStatus.SYNCED) }
+    }
+
+    @Test
+    fun `syncPendingCategories marks failed and throws so the worker retries`() = runTest {
+        coEvery { categoryLocal.getPending() } returns listOf(pendingCategory())
+        coEvery { categoryRemote.upsertCategory(any()) } throws IllegalStateException("denied")
+
+        val result = runCatching { repo.syncPendingCategories() }
+
+        assertThat(result.isFailure).isTrue()
+        coVerify { categoryLocal.updateSyncStatus("c-1", SyncStatus.FAILED) }
+    }
+
+    @Test
+    fun `syncFamilyData seeds pulled wallets and keeps unsynced category edits`() = runTest {
+        stubFamilyPull()
+        coEvery { walletRemote.getByFamilyId("fam-1") } returns listOf(familyWallet())
+        coEvery { categoryRemote.getByFamilyId("fam-1") } returns
+            listOf(remoteCategory("c-1"), remoteCategory("c-2"))
+        coEvery { categoryLocal.getById("c-1") } returns pendingCategory()
+        coEvery { categoryLocal.getById("c-2") } returns null
+
+        repo.syncFamilyData("fam-1")
+
+        coVerify { categorySeeder.seed("w-fam") }
+        coVerify(exactly = 0) { categoryLocal.upsert(match { it.id == "c-1" }) }
+        coVerify { categoryLocal.upsert(match { it.id == "c-2" }) }
+    }
+
+    @Test
+    fun `syncFamilyData still finishes when category rules are not published`() = runTest {
+        stubFamilyPull()
+        coEvery { walletRemote.getByFamilyId("fam-1") } returns listOf(familyWallet())
+        coEvery { categoryRemote.getByFamilyId("fam-1") } throws
+            IllegalStateException("PERMISSION_DENIED")
+
+        repo.syncFamilyData("fam-1")
+
+        coVerify { walletLocal.upsert(match { it.id == "w-fam" }) }
+    }
+
+    @Test
+    fun `syncFamilyData scopes a legacy category id to the transaction wallet`() = runTest {
+        stubFamilyPull()
+        coEvery { transactionRemote.getByFamilyId("fam-1", limit = 200) } returns
+            listOf(familyIncome(amount = 1_000L))
+        coEvery { transactionLocal.getById(any()) } returns null
+
+        repo.syncFamilyData("fam-1")
+
+        coVerify { transactionLocal.upsert(match { it.categoryId == "w-fam_cat_gaji" }) }
+    }
+
+    private fun pendingCategory() = CategoryEntity(
+        id = "c-1",
+        userId = "user-1",
+        familyId = "fam-1",
+        name = "Oleh-oleh",
+        icon = "MoreHoriz",
+        color = "#000000",
+        type = "expense",
+        isDefault = false,
+        walletId = "w-fam",
+        defaultKey = null,
+        archivedAtEpochMs = null,
+        syncStatus = SyncStatus.PENDING.name,
+    )
+
+    private fun remoteCategory(id: String) = Category(
+        id = id,
+        walletId = "w-fam",
+        userId = "user-1",
+        familyId = "fam-1",
+        name = id,
+        icon = "MoreHoriz",
+        color = "#000000",
+        type = CategoryType.EXPENSE,
     )
 
     @Test

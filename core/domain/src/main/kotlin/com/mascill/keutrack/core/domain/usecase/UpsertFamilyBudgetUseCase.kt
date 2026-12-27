@@ -2,6 +2,7 @@ package com.mascill.keutrack.core.domain.usecase
 
 import com.mascill.keutrack.core.domain.model.Budget
 import com.mascill.keutrack.core.domain.model.BudgetPeriod
+import com.mascill.keutrack.core.domain.model.DefaultCategories
 import com.mascill.keutrack.core.domain.model.FamilyRole
 import com.mascill.keutrack.core.domain.model.SyncStatus
 import com.mascill.keutrack.core.domain.model.Transaction
@@ -40,6 +41,11 @@ class UpsertFamilyBudgetUseCase @Inject constructor(
         }
         if (params.categoryId.isBlank()) {
             return Result.failure(IllegalArgumentException("Kategori wajib dipilih"))
+        }
+        if (params.categoryId !in DefaultCategories.keys) {
+            return Result.failure(
+                IllegalArgumentException("Target keluarga hanya untuk kategori bawaan"),
+            )
         }
 
         val user = userRepository.getCurrentUser().first()
@@ -114,12 +120,13 @@ class UpsertFamilyBudgetUseCase @Inject constructor(
             .observeTransactions(
                 familyId = familyId,
                 type = TransactionType.EXPENSE,
-                categoryId = categoryId,
                 startDate = periodStart,
                 endDate = periodEnd,
                 limit = SEED_TX_LIMIT,
             )
             .first()
+            // Each family wallet has its own id for a default category.
+            .filter { DefaultCategories.budgetKey(it.categoryId) == categoryId }
             .filter { tx ->
                 if (periodStart != null && periodEnd != null) {
                     !tx.date.isBefore(periodStart) && !tx.date.isAfter(periodEnd)

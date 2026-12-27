@@ -108,7 +108,7 @@ class NewEntryViewModelTest {
     fun `save without wallet shows wallet error`() = runTest(mainDispatcherRule.testDispatcher) {
         every { userRepo.getCurrentUser() } returns flowOf(user())
         every { getWalletSummary() } returns flowOf(WalletSummary(null, emptyList(), 0L, 0L))
-        every { getCategories() } returns flowOf(listOf(foodCategory()))
+        every { getCategories(any()) } returns flowOf(listOf(foodCategory()))
         val vm = createViewModel()
 
         vm.uiState.test {
@@ -201,7 +201,7 @@ class NewEntryViewModelTest {
                     personalWallets = listOf(personalWallet(), extraPersonal),
                 ),
             )
-            every { getCategories() } returns flowOf(listOf(foodCategory()))
+            every { getCategories(any()) } returns flowOf(listOf(foodCategory()))
             coEvery { transactionRepo.getTransactionById("tx-1") } returns
                 existingTransaction().copy(walletId = "w-p2")
             val vm = createViewModel(SavedStateHandle(mapOf("transactionId" to "tx-1")))
@@ -264,12 +264,92 @@ class NewEntryViewModelTest {
             coVerify(exactly = 0) { transactionRepo.deleteTransaction(any()) }
         }
 
+    @Test
+    fun `switching wallet shows its categories and carries the default over`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            val personalTransport =
+                foodCategory().copy(
+                    id = "cat_transport",
+                    defaultKey = "cat_transport",
+                    name = "Transport",
+                )
+            val familyFood =
+                foodCategory().copy(id = "w-fam_cat_makanan", walletId = "w-fam")
+            val familyTransport =
+                personalTransport.copy(id = "w-fam_cat_transport", walletId = "w-fam")
+            stubWalletCategories(
+                personal = listOf(foodCategory(), personalTransport),
+                family = listOf(familyFood, familyTransport),
+            )
+            val vm = createViewModel()
+
+            vm.uiState.test {
+                skipItems(1)
+                advanceUntilIdle()
+                awaitItem()
+                vm.onCategorySelected("cat_transport")
+                vm.onWalletSelected("w-fam")
+                advanceUntilIdle()
+                val state = expectMostRecentItem()
+                assertThat(state.categories.map { it.id })
+                    .containsExactly("w-fam_cat_makanan", "w-fam_cat_transport")
+                assertThat(state.selectedCategoryId).isEqualTo("w-fam_cat_transport")
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `archived category is hidden unless the edited transaction uses it`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            stubFormData()
+            val archived =
+                foodCategory().copy(
+                    id = "old",
+                    defaultKey = null,
+                    name = "Jajan",
+                    archivedAt = Instant.parse("2026-12-01T00:00:00Z"),
+                )
+            every { getCategories(any()) } returns flowOf(listOf(foodCategory(), archived))
+            coEvery { transactionRepo.getTransactionById("tx-1") } returns
+                existingTransaction().copy(categoryId = "old")
+
+            val newEntry = createViewModel()
+            newEntry.uiState.test {
+                skipItems(1)
+                advanceUntilIdle()
+                assertThat(expectMostRecentItem().categories.map { it.id })
+                    .containsExactly("cat_makanan")
+                cancelAndIgnoreRemainingEvents()
+            }
+
+            val edit = createViewModel(SavedStateHandle(mapOf("transactionId" to "tx-1")))
+            edit.uiState.test {
+                skipItems(1)
+                advanceUntilIdle()
+                val state = expectMostRecentItem()
+                assertThat(state.categories.map { it.id }).containsExactly("cat_makanan", "old")
+                assertThat(state.selectedCategoryId).isEqualTo("old")
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    private fun stubWalletCategories(personal: List<Category>, family: List<Category>) {
+        every { userRepo.getCurrentUser() } returns flowOf(user())
+        every { getWalletSummary() } returns flowOf(
+            WalletSummary(personalWallet(), listOf(familyWallet()), 10_000L, 10_000L),
+        )
+        every { getCategories(any()) } answers {
+            val params = firstArg<GetCategoriesUseCase.Params>()
+            flowOf(if (params.walletId == "w-fam") family else personal)
+        }
+    }
+
     private fun stubFormData() {
         every { userRepo.getCurrentUser() } returns flowOf(user())
         every { getWalletSummary() } returns flowOf(
             WalletSummary(personalWallet(), emptyList(), 10_000L, 0L),
         )
-        every { getCategories() } returns flowOf(listOf(foodCategory()))
+        every { getCategories(any()) } returns flowOf(listOf(foodCategory()))
     }
 
     private fun createViewModel(
@@ -296,8 +376,17 @@ class NewEntryViewModelTest {
         createdAt = Instant.parse("2026-08-01T00:00:00Z"),
     )
 
+    private fun familyWallet() = personalWallet().copy(
+        id = "w-fam",
+        familyId = "fam-1",
+        name = "Liburan",
+        type = WalletType.FAMILY,
+    )
+
     private fun foodCategory() = Category(
         id = "cat_makanan",
+        walletId = "w-p",
+        defaultKey = "cat_makanan",
         name = "Makanan",
         icon = "Restaurant",
         color = "#FF7043",

@@ -6,11 +6,21 @@ import kotlinx.coroutines.flow.Flow
 
 interface CategoryRepository {
 
-    fun observeCategories(): Flow<List<Category>>
+    /** Categories of one wallet. A [type] filter also keeps `BOTH` categories. */
+    fun observeCategories(
+        walletId: String,
+        type: CategoryType? = null,
+        includeArchived: Boolean = false,
+    ): Flow<List<Category>>
 
-    fun observeCategoriesByType(type: CategoryType): Flow<List<Category>>
+    /**
+     * Every category of every wallet, archived included. Only for resolving the label
+     * of an existing transaction; pickers must use [observeCategories].
+     */
+    fun observeCategoryLookup(): Flow<List<Category>>
 
     suspend fun getCategoryById(id: String): Category?
 
-    suspend fun seedDefaultCategories()
+    /** Writes [category] locally as PENDING and schedules a sync. */
+    suspend fun saveCategory(category: Category)
 }

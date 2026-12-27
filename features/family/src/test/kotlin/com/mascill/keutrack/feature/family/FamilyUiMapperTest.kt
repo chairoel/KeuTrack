@@ -6,6 +6,7 @@ import com.mascill.keutrack.core.common.utils.PeriodLabels
 import com.mascill.keutrack.core.domain.model.Budget
 import com.mascill.keutrack.core.domain.model.Category
 import com.mascill.keutrack.core.domain.model.CategoryType
+import com.mascill.keutrack.core.domain.model.DefaultCategories
 import com.mascill.keutrack.core.domain.model.FamilyGroup
 import com.mascill.keutrack.core.domain.model.FamilyRole
 import com.mascill.keutrack.core.domain.model.Transaction
@@ -412,8 +413,36 @@ class FamilyUiMapperTest {
                 today = LocalDate.of(2026, 8, 15),
             )
 
-        assertThat(state.expenseCategories.map { it.id }).containsExactly("cat_food")
-        assertThat(state.expenseCategories.first().name).isEqualTo("Makanan")
+        assertThat(state.expenseCategories.map { it.id })
+            .containsExactlyElementsIn(
+                DefaultCategories.templates
+                    .filter { it.type == CategoryType.EXPENSE }
+                    .map { it.key },
+            )
+        assertThat(state.expenseCategories.map { it.name }).isInOrder(String.CASE_INSENSITIVE_ORDER)
+    }
+
+    @Test
+    fun `toBudgetRows merges a default category across wallets and keeps custom ones apart`() {
+        val rows =
+            FamilyUiMapper.toBudgetRows(
+                budgets = emptyList(),
+                categoriesById = mapOf("custom-1" to category("custom-1", "Oleh-oleh")),
+                transactions =
+                    listOf(
+                        expense("u-siti", "Siti", 100_000L, categoryId = "w-a_cat_makanan"),
+                        expense("u-budi", "Budi", 50_000L, categoryId = "w-b_cat_makanan"),
+                        expense("u-budi", "Budi", 10_000L, categoryId = "custom-1"),
+                    ),
+            )
+
+        val food = rows.single { it.categoryId == "cat_makanan" }
+        assertThat(food.title).isEqualTo("Makanan")
+        assertThat(food.spentLabel).contains("150")
+        assertThat(food.canSetTarget).isTrue()
+        val custom = rows.single { it.categoryId == "custom-1" }
+        assertThat(custom.title).isEqualTo("Oleh-oleh")
+        assertThat(custom.canSetTarget).isFalse()
     }
 
     @Test
@@ -575,6 +604,7 @@ class FamilyUiMapperTest {
     private fun category(id: String, name: String, color: String = "#FF7043"): Category =
         Category(
             id = id,
+            walletId = "w-fam",
             name = name,
             icon = "Restaurant",
             color = color,

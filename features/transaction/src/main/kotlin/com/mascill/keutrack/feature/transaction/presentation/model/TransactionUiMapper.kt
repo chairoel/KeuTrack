@@ -16,6 +16,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import com.mascill.keutrack.core.designsystem.format.CurrencyFormat
 import com.mascill.keutrack.core.domain.model.Category
 import com.mascill.keutrack.core.domain.model.CategoryType
+import com.mascill.keutrack.core.domain.model.DefaultCategories
 import com.mascill.keutrack.core.domain.model.Transaction
 import com.mascill.keutrack.core.domain.model.TransactionType
 import com.mascill.keutrack.core.domain.model.Wallet
@@ -50,6 +51,20 @@ internal object TransactionUiMapper {
         return categories.filter { it.type == target || it.type == CategoryType.BOTH }
     }
 
+    /**
+     * Keeps the selection if the wallet has it; after a wallet switch a default category
+     * carries over to the new wallet's copy. Null means "pick a fallback".
+     */
+    fun resolveSelectedCategoryId(
+        categories: List<Category>,
+        selectedCategoryId: String?,
+    ): String? {
+        if (selectedCategoryId == null) return null
+        if (categories.any { it.id == selectedCategoryId }) return selectedCategoryId
+        val key = DefaultCategories.keyOf(selectedCategoryId) ?: return null
+        return categories.firstOrNull { it.defaultKey == key }?.id
+    }
+
     fun toNewEntryCategories(categories: List<Category>): List<NewEntryCategoryUI> =
         categories
             .sortedWith(
@@ -68,9 +83,7 @@ internal object TransactionUiMapper {
 
     /** Identifies the catch-all "Lainnya" category. */
     private fun Category.isOtherCategory(): Boolean =
-        id == OTHER_CATEGORY_ID ||
-            name.equals(LABEL_OTHER_CATEGORY, ignoreCase = true) ||
-            icon == "MoreHoriz"
+        defaultKey == DefaultCategories.OTHER_KEY
 
     fun toWalletOptions(summary: WalletSummary): List<WalletOptionUi> {
         val options = mutableListOf<WalletOptionUi>()
@@ -229,7 +242,6 @@ internal object TransactionUiMapper {
     private const val LABEL_PERSONAL = "Personal"
     private const val LABEL_FAMILY = "Family"
     private const val LABEL_OTHER_CATEGORY = "Lainnya"
-    private const val OTHER_CATEGORY_ID = "cat_lainnya"
     private const val LABEL_TODAY = "Today"
     private const val LABEL_YESTERDAY = "Yesterday"
 }

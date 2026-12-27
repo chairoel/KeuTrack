@@ -1,6 +1,6 @@
 # Firestore Security Rules (KeuTrack)
 
-**Last updated:** 20 December 2026 (Phase 20 — family multi wallet create/rename/archive)
+**Last updated:** 24 December 2026 (Phase 21 — wallet-scoped categories)
 
 This document explains the Firestore security rules used by KeuTrack and includes a copy you can paste into the Firebase Console.
 
@@ -32,9 +32,8 @@ KeuTrack is offline-first: the app writes to Room first, then WorkManager syncs 
 | `/wallets/{walletId}` | Owner **or** family member (read); creator write metadata/`archivedAt`/`balance`; family owner may rename/archive; other members `balance` only; family wallet delete denied | `ownerId` / `familyId` |
 | `/transactions/{txId}` | Author **or** family member (read); author create / update / delete | `userId` / `familyId` |
 | `/budgets/{budgetId}` | Creator **or** family member (read/list); creator full write; members may update `spent` only | `userId` / `familyId` |
+| `/categories/{categoryId}` | Personal: owner only (get/write). Family: any family member (get/write). Delete denied (archive instead) | `userId` / `familyId` |
 | `/family_groups/{familyId}` | Signed-in members (create/join) | `ownerId` / `memberIds` |
-
-**Not covered yet:** `/categories`. Those writes will be denied until rules are added.
 
 ### Phase 6 notes
 
@@ -74,6 +73,16 @@ KeuTrack is offline-first: the app writes to Room first, then WorkManager syncs 
 - Other family members stay **balance-only** (transaction side-effects).
 - Client **delete** of a family wallet is denied. Archive is an `archivedAt` update. Personal owner delete may remain.
 - Docs without `archivedAt` are active. Publish these rules before 2-account QA.
+
+### Phase 21 notes (wallet categories)
+
+- A category belongs to a wallet (`walletId`). Family docs carry `familyId`; personal docs have `familyId == null` and `userId == auth`.
+- `userId` is the **wallet** owner, so a member adding a category to another member's family wallet is authorised by `familyId` membership, not by `userId`.
+- Only user changes are pushed. Untouched defaults are seeded on each device and have no document.
+- Document id is the category id, except personal defaults: `{walletId}_{defaultKey}` (the local id `cat_*` is the same for every user).
+- `walletId`, `familyId`, `userId`, and `defaultKey` cannot change. Client delete is denied; archive is an `archivedAt` update.
+- `list` is signed-in only (same MVP caveat as 6c), so category **names** are readable by any signed-in user who queries them. Harden together with wallets/transactions.
+- Until these rules are published, category changes stay local (`FAILED`, retried later); wallets, transactions, and budgets keep syncing.
 
 ---
 
@@ -316,6 +325,43 @@ service cloud.firestore {
         && resource.data.userId == request.auth.uid;
     }
 
+    // Categories (Phase 21): owned by a wallet; archive instead of delete.
+    match /categories/{categoryId} {
+      function isPersonalCategory(data) {
+        return data.get('familyId', null) == null
+          && data.userId == request.auth.uid;
+      }
+
+      allow get: if signedIn() && (
+        resource == null
+        || isPersonalCategory(resource.data)
+        || isFamilyMember(resource.data.get('familyId', null))
+      );
+
+      // MVP: signed-in list for pull by familyId / userId — harden later
+      allow list: if signedIn();
+
+      allow create: if signedIn()
+        && request.resource.data.walletId is string
+        && request.resource.data.walletId.size() > 0
+        && (
+          isPersonalCategory(request.resource.data)
+          || isFamilyMember(request.resource.data.get('familyId', null))
+        );
+
+      allow update: if signedIn()
+        && (
+          isPersonalCategory(resource.data)
+          || isFamilyMember(resource.data.get('familyId', null))
+        )
+        && request.resource.data.walletId == resource.data.walletId
+        && request.resource.data.get('familyId', null) == resource.data.get('familyId', null)
+        && request.resource.data.userId == resource.data.userId
+        && request.resource.data.get('defaultKey', null) == resource.data.get('defaultKey', null);
+
+      allow delete: if false;
+    }
+
     // Family groups (Phase 6): create / join / invite
     match /family_groups/{familyId} {
       allow get: if signedIn()
@@ -365,6 +411,7 @@ service cloud.firestore {
 8. Phase 11b: publish these rules, then create composite index `budgets` `familyId` ASC + `month` ASC and wait until **Enabled**. Owner sets a category limit online → doc has `familyId` / `month` / `limit`. Member B opens Family tab → same cap. B cannot change `limit` or delete the owner’s budget; SyncWorker may update `spent` only.
 9. Phase 17e: **Publish** author-only tx write. A syncs a family expense → B sees it in History, tap does **not** open edit. B can edit/delete **B’s** family tx; A pull matches. B cannot update/delete A’s family or personal tx (`PERMISSION_DENIED` if forced).
 10. Phase 20: **Publish** family multi-wallet rules. Member B creates a second family wallet → doc appears with B as `ownerId`. A (group owner) can rename/archive B’s wallet. B cannot rename A’s wallet. Family wallet delete from client is denied.
+11. Phase 21: **Publish** the `/categories` block. A adds a category to a family wallet → B sees it after opening the Family tab; rename and archive propagate the same way. A's personal category is not visible to B.
 
 If sync or membership still fails with `PERMISSION_DENIED`:
 

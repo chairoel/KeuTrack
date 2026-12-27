@@ -18,47 +18,41 @@ class GetCategoriesUseCaseTest {
     private val useCase = GetCategoriesUseCase(repo)
 
     @Test
-    fun `null type observes all categories`() = runTest {
-        val categories = listOf(category("c-1", CategoryType.EXPENSE), category("c-2", CategoryType.INCOME))
-        every { repo.observeCategories() } returns flowOf(categories)
+    fun `observes the requested wallet with its filters`() = runTest {
+        val categories = listOf(category("w-1_cat_gaji"))
+        every {
+            repo.observeCategories("w-1", CategoryType.INCOME, true)
+        } returns flowOf(categories)
 
-        useCase().test {
+        useCase(
+            GetCategoriesUseCase.Params(
+                walletId = "w-1",
+                type = CategoryType.INCOME,
+                includeArchived = true,
+            ),
+        ).test {
             assertThat(awaitItem()).isEqualTo(categories)
             awaitComplete()
         }
-        verify(exactly = 1) { repo.observeCategories() }
-        verify(exactly = 0) { repo.observeCategoriesByType(any()) }
+        verify(exactly = 1) { repo.observeCategories("w-1", CategoryType.INCOME, true) }
     }
 
     @Test
-    fun `filters by income type`() = runTest {
-        val income = listOf(category("c-inc", CategoryType.INCOME))
-        every { repo.observeCategoriesByType(CategoryType.INCOME) } returns flowOf(income)
+    fun `defaults to all types and hides archived`() = runTest {
+        every { repo.observeCategories("w-1", null, false) } returns flowOf(emptyList())
 
-        useCase(CategoryType.INCOME).test {
-            assertThat(awaitItem()).isEqualTo(income)
-            awaitComplete()
-        }
-        verify(exactly = 1) { repo.observeCategoriesByType(CategoryType.INCOME) }
-    }
-
-    @Test
-    fun `filters by expense type`() = runTest {
-        val expense = listOf(category("c-exp", CategoryType.EXPENSE))
-        every { repo.observeCategoriesByType(CategoryType.EXPENSE) } returns flowOf(expense)
-
-        useCase(CategoryType.EXPENSE).test {
-            assertThat(awaitItem()).isEqualTo(expense)
+        useCase(GetCategoriesUseCase.Params(walletId = "w-1")).test {
+            assertThat(awaitItem()).isEmpty()
             awaitComplete()
         }
     }
 
-    private fun category(id: String, type: CategoryType) = Category(
+    private fun category(id: String) = Category(
         id = id,
+        walletId = "w-1",
         name = id,
         icon = "icon",
         color = "#000",
-        type = type,
-        isDefault = true,
+        type = CategoryType.INCOME,
     )
 }

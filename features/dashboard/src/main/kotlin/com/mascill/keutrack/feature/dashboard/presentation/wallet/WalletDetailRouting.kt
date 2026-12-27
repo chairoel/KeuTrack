@@ -9,6 +9,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 @Composable
 fun WalletDetailRouting(
     onBack: () -> Unit,
+    onManageCategories: (String) -> Unit = {},
     viewModel: WalletDetailViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -25,6 +26,7 @@ fun WalletDetailRouting(
         onBack = onBack,
         onRenameClick = viewModel::onRenameClick,
         onArchiveClick = viewModel::onArchiveClick,
+        onManageCategoriesClick = { onManageCategories(uiState.walletId) },
         onDismissError = viewModel::dismissError,
     )
 

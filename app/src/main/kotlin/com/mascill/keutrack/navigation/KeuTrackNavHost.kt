@@ -22,8 +22,10 @@ import com.mascill.keutrack.feature.transaction.navigation.navigateToTransaction
 import com.mascill.keutrack.feature.transaction.navigation.navigateToTransactionHistory
 import com.mascill.keutrack.feature.transaction.navigation.transactionGraph
 import com.mascill.keutrack.feature.dashboard.presentation.navigation.CreateFamilyWalletRoute
+import com.mascill.keutrack.feature.dashboard.presentation.navigation.ManageCategoriesRoute
 import com.mascill.keutrack.feature.dashboard.presentation.navigation.WalletDetailRoute
 import com.mascill.keutrack.feature.dashboard.presentation.navigation.navigateToCreateFamilyWallet
+import com.mascill.keutrack.feature.dashboard.presentation.navigation.navigateToManageCategories
 import com.mascill.keutrack.feature.dashboard.presentation.navigation.navigateToWalletDetail
 import com.mascill.keutrack.feature.dashboard.presentation.navigation.walletGraph
 
@@ -54,6 +56,7 @@ fun KeuTrackNavHost(
             destination.hasRoute<TransactionRoute>() ||
             destination.hasRoute<TransactionHistoryRoute>() ||
             destination.hasRoute<WalletDetailRoute>() ||
+            destination.hasRoute<ManageCategoriesRoute>() ||
             destination.hasRoute<CreateFamilyWalletRoute>()
         if (!isProtected) return@LaunchedEffect
 
@@ -132,6 +135,9 @@ fun KeuTrackNavHost(
 
         walletGraph(
             onBack = { navController.popBackStack() },
+            onManageCategories = { walletId ->
+                navController.navigateToManageCategories(walletId)
+            },
         )
 
         transactionGraph(
