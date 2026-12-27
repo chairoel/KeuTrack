@@ -10,8 +10,8 @@ object BuildAndroidConfig {
     const val MIN_SDK_VERSION = 28
     const val TARGET_SDK_VERSION = 36
 
-    const val VERSION_CODE = 1
-    const val VERSION_NAME = "1.0.0"
+    const val VERSION_CODE = 2
+    const val VERSION_NAME = "1.1.0"
 
     // For C / C++ --------------------------------------------------------------------------------
     const val NDK_VERSION = "28.0.12433566"
