@@ -855,6 +855,7 @@ class SyncRepositoryImplTest {
         coEvery { transactionRemote.getByFamilyId("fam-1", limit = 200) } returns
             listOf(familyIncome(amount = 11_000_000L))
         coEvery { transactionLocal.getByFamilyId("fam-1") } returns listOf(orphan)
+        coEvery { transactionRemote.getById("tx-orphan") } returns null
 
         repo.syncFamilyData("fam-1")
 
@@ -871,6 +872,40 @@ class SyncRepositoryImplTest {
         }
         coVerify { transactionLocal.upsert(match { it.id == "tx-fam" }) }
     }
+
+    @Test
+    fun `syncFamilyData keeps local SYNCED tx missing from stale pull when remote still exists`() =
+        runTest {
+            val localNew = localFamilyTx(id = "tx-new", amount = 5_000_000L)
+            val remoteNew = familyIncome(amount = 5_000_000L).copy(id = "tx-new")
+            stubFamilyPull()
+            coEvery { walletRemote.getByFamilyId("fam-1") } returns
+                listOf(familyWallet(balance = 11_000_000L))
+            coEvery { transactionRemote.getByFamilyId("fam-1", limit = 200) } returns
+                listOf(familyIncome(amount = 11_000_000L))
+            coEvery { transactionLocal.getByFamilyId("fam-1") } returns listOf(localNew)
+            coEvery { transactionRemote.getById("tx-new") } returns remoteNew
+            coEvery { walletLocal.getById("w-fam") } returns null
+            coEvery { walletRemote.setBalance(any(), any()) } just runs
+
+            repo.syncFamilyData("fam-1")
+
+            coVerify(exactly = 0) {
+                transactionLocal.applyDeletedTransactionAtomically(
+                    id = "tx-new",
+                    walletId = any(),
+                    walletDelta = any(),
+                    budgetIds = any(),
+                    budgetDelta = any(),
+                    summaryUpsert = any(),
+                    pendingDelete = any(),
+                )
+            }
+            coVerify { transactionLocal.upsert(match { it.id == "tx-new" }) }
+            coVerify {
+                walletLocal.upsert(match { it.id == "w-fam" && it.balance == 16_000_000L })
+            }
+        }
 
     @Test
     fun `syncFamilyData does not sweep local PENDING create`() = runTest {
@@ -926,6 +961,7 @@ class SyncRepositoryImplTest {
         val orphan = localFamilyTx(id = "tx-orphan", amount = 5_000_000L)
         stubFamilyPull()
         coEvery { transactionLocal.getByFamilyId("fam-1") } returns listOf(orphan)
+        coEvery { transactionRemote.getById("tx-orphan") } returns null
 
         repo.syncFamilyData("fam-1")
 
@@ -1137,6 +1173,7 @@ class SyncRepositoryImplTest {
         coEvery { walletLocal.getById("w-old") } returns null
         coEvery { walletLocal.getByType("personal") } returns emptyList()
         coEvery { transactionLocal.getByWalletId("w-old") } returns listOf(orphan)
+        coEvery { transactionRemote.getById("tx-orphan") } returns null
 
         repo.syncPersonalData("user-1")
 
@@ -1153,12 +1190,47 @@ class SyncRepositoryImplTest {
         }
     }
 
+    @Test
+    fun `syncPersonalData keeps local SYNCED tx missing from stale pull when remote still exists`() =
+        runTest {
+            val localNew = localPersonalTx(id = "tx-new", amount = 20_000L)
+            val remoteNew = personalIncome(walletId = "w-old", amount = 20_000L).copy(id = "tx-new")
+            stubPersonalPull(
+                wallets = listOf(personalWallet(id = "w-old", balance = 50_000L)),
+                txs = listOf(personalIncome(walletId = "w-old", amount = 50_000L)),
+            )
+            coEvery { walletLocal.getById("w-old") } returns null
+            coEvery { walletLocal.getByType("personal") } returns emptyList()
+            coEvery { transactionLocal.getByWalletId("w-old") } returns listOf(localNew)
+            coEvery { transactionRemote.getById("tx-new") } returns remoteNew
+            coEvery { walletRemote.setBalance(any(), any()) } just runs
+
+            repo.syncPersonalData("user-1")
+
+            coVerify(exactly = 0) {
+                transactionLocal.applyDeletedTransactionAtomically(
+                    id = "tx-new",
+                    walletId = any(),
+                    walletDelta = any(),
+                    budgetIds = any(),
+                    budgetDelta = any(),
+                    summaryUpsert = any(),
+                    pendingDelete = any(),
+                )
+            }
+            coVerify { transactionLocal.upsert(match { it.id == "tx-new" }) }
+            coVerify {
+                walletLocal.upsert(match { it.id == "w-old" && it.balance == 70_000L })
+            }
+        }
+
     private fun stubFamilyPull() {
         coEvery { walletRemote.getByFamilyId("fam-1") } returns emptyList()
         coEvery { transactionRemote.getByFamilyId("fam-1", limit = 200) } returns emptyList()
         coEvery { transactionLocal.getPending() } returns emptyList()
         coEvery { transactionLocal.getPendingDeletes() } returns emptyList()
         coEvery { transactionLocal.getByFamilyId("fam-1") } returns emptyList()
+        coEvery { transactionRemote.getById(any()) } returns null
     }
 
     private fun currentMonthKey(): String = YearMonth.now().toString()
@@ -1208,6 +1280,7 @@ class SyncRepositoryImplTest {
         coEvery { transactionLocal.getPending() } returns emptyList()
         coEvery { transactionLocal.getPendingDeletes() } returns emptyList()
         coEvery { transactionLocal.getByWalletId(any()) } returns emptyList()
+        coEvery { transactionRemote.getById(any()) } returns null
     }
 
     private fun pendingWallet() = WalletEntity(

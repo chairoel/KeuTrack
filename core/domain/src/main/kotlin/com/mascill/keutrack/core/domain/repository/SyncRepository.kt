@@ -9,14 +9,17 @@ interface SyncRepository {
 
     /**
      * Pull shared family wallet(s), their categories + recent transactions into Room.
-     * Skips overwrite when a local row for the same id is still PENDING.
+     * Skips overwrite when a local row for the same id is still PENDING or FAILED.
+     * A local SYNCED row missing from the pull snapshot is kept when the remote
+     * document still exists.
      */
     suspend fun syncFamilyData(familyId: String)
 
     /**
      * Pull the signed-in user's personal wallet + recent transactions into Room (Phase 10).
      * Picks the oldest remote PERSONAL wallet as canonical. Skips overwrite when a local
-     * row for the same id is still PENDING. No-op when [userId] is blank.
+     * row for the same id is still PENDING or FAILED. A local SYNCED row missing from the pull
+     * snapshot is kept when the remote document still exists. No-op when [userId] is blank.
      */
     suspend fun syncPersonalData(userId: String)
 
