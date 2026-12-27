@@ -18,6 +18,11 @@ data class CategoryItemUi(
     val canArchive: Boolean,
 )
 
+internal data class CategorySectionUi(
+    val type: CategoryType,
+    val categories: List<CategoryItemUi>,
+)
+
 /** Defaults first in catalog order, then custom categories by name. */
 internal fun List<Category>.toCategoryItems(): List<CategoryItemUi> {
     val order = DefaultCategories.templates.map { it.key }
@@ -37,6 +42,17 @@ internal fun List<Category>.toCategoryItems(): List<CategoryItemUi> {
         )
     }
 }
+
+/** Expense first, then income, then categories that apply to both. Empty groups are omitted. */
+internal fun List<CategoryItemUi>.toCategorySections(): List<CategorySectionUi> =
+    listOf(CategoryType.EXPENSE, CategoryType.INCOME, CategoryType.BOTH).mapNotNull { type ->
+        val items = filter { it.type == type }
+        if (items.isEmpty()) {
+            null
+        } else {
+            CategorySectionUi(type = type, categories = items)
+        }
+    }
 
 internal fun categoryIcon(iconKey: String): ImageVector = categoryIconVector(iconKey)
 

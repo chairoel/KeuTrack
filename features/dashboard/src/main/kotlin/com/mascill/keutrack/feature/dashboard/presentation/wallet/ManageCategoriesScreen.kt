@@ -19,9 +19,11 @@ import androidx.compose.material.Icon
 import androidx.compose.material.IconButton
 import androidx.compose.material.Scaffold
 import androidx.compose.material.Surface
+import androidx.compose.material.Text
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
@@ -86,6 +88,7 @@ fun ManageCategoriesScreen(
                 CircularProgressIndicator(color = KeuTrackTheme.semanticColors.primary)
             }
         } else {
+            val sections = remember(uiState.categories) { uiState.categories.toCategorySections() }
             LazyVerticalGrid(
                 columns = GridCells.Fixed(MANAGE_GRID_COLUMNS),
                 modifier =
@@ -98,17 +101,33 @@ fun ManageCategoriesScreen(
                 horizontalArrangement = Arrangement.spacedBy(MANAGE_SPACING.dp),
                 verticalArrangement = Arrangement.spacedBy(MANAGE_SPACING.dp),
             ) {
-                items(uiState.categories, key = { it.id }) { category ->
-                    KeuTrackCategoryChip(
-                        label = category.name,
-                        selected = false,
-                        onClick = {
-                            if (uiState.canManage) onCategoryClick(category.id)
-                        },
-                        icon = categoryIcon(category.iconKey),
-                        containerColor = categoryColor(category.colorHex),
-                        modifier = Modifier.fillMaxWidth(),
-                    )
+                sections.forEachIndexed { index, section ->
+                    item(
+                        key = "section-${section.type.value}",
+                        span = { GridItemSpan(maxLineSpan) },
+                    ) {
+                        Text(
+                            text = categoryTypeLabel(section.type),
+                            style = KeuTrackTheme.typography.headingBold20,
+                            color = KeuTrackTheme.textColors.title,
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = if (index == 0) 0.dp else 8.dp),
+                        )
+                    }
+                    items(section.categories, key = { it.id }) { category ->
+                        KeuTrackCategoryChip(
+                            label = category.name,
+                            selected = false,
+                            onClick = {
+                                if (uiState.canManage) onCategoryClick(category.id)
+                            },
+                            icon = categoryIcon(category.iconKey),
+                            containerColor = categoryColor(category.colorHex),
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
                 }
                 if (uiState.canManage) {
                     item(span = { GridItemSpan(maxLineSpan) }) {
