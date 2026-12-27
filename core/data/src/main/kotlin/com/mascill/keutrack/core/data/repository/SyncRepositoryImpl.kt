@@ -183,16 +183,18 @@ class SyncRepositoryImpl @Inject constructor(
             val remoteWallets = walletRemote.getByFamilyId(familyId)
             val remoteTransactions =
                 transactionRemote.getByFamilyId(familyId, limit = FAMILY_TX_PULL_LIMIT)
-            val pendingWalletIds =
-                transactionLocal.getPending().map { it.walletId }.toSet()
 
             upsertPulledTransactions(remoteTransactions, outboxIds)
-            sweepOrphanTransactions(
+            val sweep = sweepOrphanTransactions(
                 localCandidates = transactionLocal.getByFamilyId(familyId),
                 pulled = remoteTransactions,
                 outboxIds = outboxIds,
                 reverseSummary = true,
+                remapFamilyCategory = true,
             )
+            val pendingWalletIds =
+                transactionLocal.getPending().map { it.walletId }.toSet()
+            val pulledForBalance = remoteTransactions + sweep.retained
 
             remoteWallets.forEach { wallet ->
                 val existing = walletLocal.getById(wallet.id)
@@ -203,8 +205,9 @@ class SyncRepositoryImpl @Inject constructor(
                     return@forEach
                 }
                 val computedBalance =
-                    remoteTransactions
+                    pulledForBalance
                         .filter { it.walletId == wallet.id }
+                        .distinctBy { it.id }
                         .sumOf { walletDeltaFor(it) }
                 walletLocal.upsert(
                     walletMapper.toEntity(
@@ -260,7 +263,7 @@ class SyncRepositoryImpl @Inject constructor(
             remoteTxs.forEach { transaction ->
                 if (transaction.id in outboxIds) return@forEach
                 val existingTx = transactionLocal.getById(transaction.id)
-                if (existingTx?.syncStatus == SyncStatus.PENDING.name) {
+                if (existingTx != null && isUnsyncedLocal(existingTx.syncStatus)) {
                     return@forEach
                 }
                 val synced = transaction.copy(syncStatus = SyncStatus.SYNCED)
@@ -268,18 +271,24 @@ class SyncRepositoryImpl @Inject constructor(
                 upsertedTxs += synced
             }
 
-            val swept = sweepOrphanTransactions(
+            val sweep = sweepOrphanTransactions(
                 localCandidates = transactionLocal.getByWalletId(canonical.id),
                 pulled = remoteTxs,
                 outboxIds = outboxIds,
                 reverseSummary = false,
+                remapFamilyCategory = false,
             )
+            upsertedTxs += sweep.retained
 
+            val pendingWalletIdsAfterSweep =
+                transactionLocal.getPending().map { it.walletId }.toSet()
             val existing = walletLocal.getById(canonical.id)
             if (existing?.syncStatus != SyncStatus.PENDING.name &&
-                canonical.id !in pendingWalletIds
+                canonical.id !in pendingWalletIdsAfterSweep
             ) {
-                val computed = remoteTxs.sumOf { walletDeltaFor(it) }
+                val computed = (remoteTxs + sweep.retained)
+                    .distinctBy { it.id }
+                    .sumOf { walletDeltaFor(it) }
                 walletLocal.upsert(
                     walletMapper.toEntity(
                         canonical.copy(
@@ -305,14 +314,14 @@ class SyncRepositoryImpl @Inject constructor(
                 accept = { it.familyId.isNullOrBlank() && it.walletId == canonical.id },
             )
 
-            val pendingCanonicalTxs = pendingTxs
+            val pendingCanonicalTxs = transactionLocal.getPending()
                 .filter { it.walletId == canonical.id }
                 .map(transactionMapper::toDomain)
             val cycleStartDay = periodPreferences.observe().first().cycleStartDay
             rebuildPersonalSummaries(
                 userId = userId,
-                transactions = upsertedTxs + pendingCanonicalTxs,
-                extraPeriods = swept.map { monthKey(it, cycleStartDay) }.toSet(),
+                transactions = (upsertedTxs + pendingCanonicalTxs).distinctBy { it.id },
+                extraPeriods = sweep.deleted.map { monthKey(it, cycleStartDay) }.toSet(),
             )
         } catch (e: CancellationException) {
             throw e
@@ -417,7 +426,7 @@ class SyncRepositoryImpl @Inject constructor(
         remoteTransactions.forEach { transaction ->
             if (transaction.id in outboxIds) return@forEach
             val existing = transactionLocal.getById(transaction.id)
-            if (existing != null && existing.syncStatus == SyncStatus.PENDING.name) {
+            if (existing != null && isUnsyncedLocal(existing.syncStatus)) {
                 return@forEach
             }
             transactionLocal.upsert(
@@ -462,10 +471,13 @@ class SyncRepositoryImpl @Inject constructor(
         pulled: List<Transaction>,
         outboxIds: Set<String>,
         reverseSummary: Boolean,
-    ): List<Transaction> {
+        remapFamilyCategory: Boolean,
+    ): SweepResult {
         val remoteIds = pulled.map { it.id }.toSet()
         val oldestPulled = pulled.minByOrNull { it.date }?.date
-        return localCandidates
+        val deleted = mutableListOf<Transaction>()
+        val retained = mutableListOf<Transaction>()
+        localCandidates
             .filter { it.syncStatus == SyncStatus.SYNCED.name }
             .filter { it.id !in remoteIds }
             .filter { it.id !in outboxIds }
@@ -473,12 +485,60 @@ class SyncRepositoryImpl @Inject constructor(
                 val date = Instant.ofEpochMilli(entity.dateEpochMs)
                 oldestPulled == null || !date.isBefore(oldestPulled)
             }
-            .map { entity ->
-                val old = transactionMapper.toDomain(entity)
-                reverseLocalOrphan(old, reverseSummary)
-                old
+            .forEach { entity ->
+                val confirmed = confirmRemoteTransaction(entity, remapFamilyCategory)
+                if (confirmed != null) {
+                    retained += confirmed
+                } else {
+                    val old = transactionMapper.toDomain(entity)
+                    reverseLocalOrphan(old, reverseSummary)
+                    deleted += old
+                }
             }
+        return SweepResult(deleted = deleted, retained = retained)
     }
+
+    /**
+     * A pull snapshot can miss a document that still exists remotely, for example
+     * when this device pushed the row after the query started. Keep the local row
+     * unless [TransactionFirestoreDataSource.getById] confirms the document is gone.
+     * If the confirm read fails, keep the local row.
+     */
+    private suspend fun confirmRemoteTransaction(
+        entity: TransactionEntity,
+        remapFamilyCategory: Boolean,
+    ): Transaction? {
+        val remote =
+            try {
+                transactionRemote.getById(entity.id)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                return transactionMapper.toDomain(entity)
+            } ?: return null
+
+        val synced =
+            remote.copy(
+                categoryId =
+                    if (remapFamilyCategory) {
+                        DefaultCategories.scopedId(
+                            categoryId = remote.categoryId,
+                            walletId = remote.walletId,
+                            familyId = remote.familyId,
+                        )
+                    } else {
+                        remote.categoryId
+                    },
+                syncStatus = SyncStatus.SYNCED,
+            )
+        transactionLocal.upsert(transactionMapper.toEntity(synced))
+        return synced
+    }
+
+    private data class SweepResult(
+        val deleted: List<Transaction>,
+        val retained: List<Transaction>,
+    )
 
     private suspend fun reverseLocalOrphan(
         old: Transaction,
