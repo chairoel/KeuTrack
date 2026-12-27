@@ -8,6 +8,7 @@ import com.mascill.keutrack.core.domain.model.FamilyGroup
 import com.mascill.keutrack.core.domain.model.Transaction
 import com.mascill.keutrack.core.domain.model.TransactionType
 import com.mascill.keutrack.core.domain.model.User
+import com.mascill.keutrack.core.domain.model.Wallet
 import com.mascill.keutrack.core.domain.model.WalletType
 import com.mascill.keutrack.core.domain.usecase.MonthlySummaryResult
 import com.mascill.keutrack.core.domain.usecase.WalletSummary
@@ -126,8 +127,18 @@ internal object DashboardUiMapper {
                         WalletType.FAMILY -> "Family"
                         else -> "Personal"
                     },
-                categoryIcon = iconKeyToCategoryIcon(category?.icon),
+                categoryIconKey = category?.icon ?: "MoreHoriz",
+                categoryColorHex = category?.color ?: "#78909C",
                 syncStatus = tx.syncStatus,
+            )
+        }
+
+    fun toFamilyWalletRows(wallets: List<Wallet>): List<DashboardFamilyWalletRowUi> =
+        wallets.map { wallet ->
+            DashboardFamilyWalletRowUi(
+                id = wallet.id,
+                name = wallet.name,
+                balanceLabel = CurrencyFormat.formatIdr(wallet.balance),
             )
         }
 
@@ -147,20 +158,6 @@ internal object DashboardUiMapper {
             else -> dayFormatter.format(zoned)
         }
     }
-
-    fun iconKeyToCategoryIcon(iconKey: String?): TransactionCategoryIcon =
-        when (iconKey) {
-            "Restaurant" -> TransactionCategoryIcon.Restaurant
-            "DirectionsCar" -> TransactionCategoryIcon.Transport
-            "Receipt" -> TransactionCategoryIcon.Utilities
-            "Payments" -> TransactionCategoryIcon.Payout
-            "School" -> TransactionCategoryIcon.School
-            "Movie" -> TransactionCategoryIcon.Entertainment
-            "LocalHospital" -> TransactionCategoryIcon.Health
-            "ShoppingCart" -> TransactionCategoryIcon.Shopping
-            "TrendingUp" -> TransactionCategoryIcon.Investment
-            else -> TransactionCategoryIcon.Other
-        }
 
     private const val MAX_FAMILY_AVATARS = 4
 }

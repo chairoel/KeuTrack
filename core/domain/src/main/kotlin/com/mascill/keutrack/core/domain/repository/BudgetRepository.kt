@@ -16,6 +16,12 @@ interface BudgetRepository {
         month: String,
     ): Budget?
 
+    suspend fun findWalletBudget(
+        walletId: String,
+        categoryId: String,
+        month: String,
+    ): Budget?
+
     suspend fun createBudget(budget: Budget)
 
     suspend fun updateBudget(budget: Budget)

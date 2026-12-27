@@ -2,24 +2,30 @@ package com.mascill.keutrack.core.data.repository
 
 import com.mascill.keutrack.core.common.utils.PeriodBounds
 import com.mascill.keutrack.core.data.datasource.firestore.BudgetFirestoreDataSource
+import com.mascill.keutrack.core.data.datasource.firestore.CategoryFirestoreDataSource
 import com.mascill.keutrack.core.data.datasource.firestore.CategorySummaryFirestoreDataSource
 import com.mascill.keutrack.core.data.datasource.firestore.TransactionFirestoreDataSource
 import com.mascill.keutrack.core.data.datasource.firestore.WalletFirestoreDataSource
 import com.mascill.keutrack.core.data.datasource.local.BudgetLocalDataSource
+import com.mascill.keutrack.core.data.datasource.local.CategoryLocalDataSource
 import com.mascill.keutrack.core.data.datasource.local.CategorySummaryLocalDataSource
 import com.mascill.keutrack.core.data.datasource.local.TransactionLocalDataSource
 import com.mascill.keutrack.core.data.datasource.local.WalletLocalDataSource
-import com.mascill.keutrack.core.data.datasource.local.findBudgetForExpense
+import com.mascill.keutrack.core.data.datasource.local.findBudgetsForExpense
+import com.mascill.keutrack.core.data.datasource.local.normalizeFamilyBudgetWalletId
 import com.mascill.keutrack.core.data.db.entity.BudgetEntity
 import com.mascill.keutrack.core.data.db.entity.PendingTransactionDeleteEntity
 import com.mascill.keutrack.core.data.db.entity.TransactionEntity
 import com.mascill.keutrack.core.data.mapper.BudgetMapper
+import com.mascill.keutrack.core.data.mapper.CategoryMapper
 import com.mascill.keutrack.core.data.mapper.CategorySummaryMapper
 import com.mascill.keutrack.core.data.mapper.TransactionMapper
 import com.mascill.keutrack.core.data.mapper.WalletMapper
 import com.mascill.keutrack.core.data.sync.SyncScheduler
+import com.mascill.keutrack.core.domain.model.Category
 import com.mascill.keutrack.core.domain.model.CategoryBreakdown
 import com.mascill.keutrack.core.domain.model.CategorySummary
+import com.mascill.keutrack.core.domain.model.DefaultCategories
 import com.mascill.keutrack.core.domain.model.SyncStatus
 import com.mascill.keutrack.core.domain.model.Transaction
 import com.mascill.keutrack.core.domain.model.TransactionType
@@ -50,6 +56,10 @@ class SyncRepositoryImpl @Inject constructor(
     private val summaryMapper: CategorySummaryMapper,
     private val syncScheduler: SyncScheduler,
     private val periodPreferences: PeriodPreferencesRepository,
+    private val categoryLocal: CategoryLocalDataSource,
+    private val categoryRemote: CategoryFirestoreDataSource,
+    private val categoryMapper: CategoryMapper,
+    private val categorySeeder: CategorySeeder,
 ) : SyncRepository {
 
     override suspend fun syncPendingWallets() {
@@ -91,6 +101,26 @@ class SyncRepositoryImpl @Inject constructor(
                 }
             }
             if (hasFailure) throw IllegalStateException("One or more budgets failed to sync")
+        } catch (e: CancellationException) {
+            throw e
+        }
+    }
+
+    override suspend fun syncPendingCategories() {
+        try {
+            var hasFailure = false
+            categoryLocal.getPending().forEach { entity ->
+                try {
+                    categoryRemote.upsertCategory(categoryMapper.toDomain(entity))
+                    categoryLocal.updateSyncStatus(entity.id, SyncStatus.SYNCED)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    categoryLocal.updateSyncStatus(entity.id, SyncStatus.FAILED)
+                    hasFailure = true
+                }
+            }
+            if (hasFailure) throw IllegalStateException("One or more categories failed to sync")
         } catch (e: CancellationException) {
             throw e
         }
@@ -138,6 +168,8 @@ class SyncRepositoryImpl @Inject constructor(
             syncPendingWallets()
             syncPendingBudgets()
             syncPendingTransactions()
+            // Last: transactions do not depend on category documents.
+            syncPendingCategories()
         } catch (e: CancellationException) {
             throw e
         }
@@ -193,19 +225,11 @@ class SyncRepositoryImpl @Inject constructor(
                 }
             }
 
-            // Keep one canonical wallet locally (oldest FAMILY). Drop extras even if remote
-            // still has split-brain W_B from an earlier join race — new writes should target W_A.
-            if (remoteWallets.isNotEmpty()) {
-                val familyTyped =
-                    remoteWallets.filter { it.type == WalletType.FAMILY }.ifEmpty { remoteWallets }
-                val canonicalId =
-                    familyTyped.minByOrNull { it.createdAt }?.id
-                if (canonicalId != null) {
-                    walletLocal.getByFamilyId(familyId)
-                        .filter { it.id != canonicalId }
-                        .forEach { extra -> walletLocal.delete(extra.id) }
-                }
-            }
+            remoteWallets.forEach { categorySeeder.seed(it.id) }
+            pullCategories(
+                fetch = { categoryRemote.getByFamilyId(familyId) },
+                accept = { it.familyId == familyId },
+            )
 
             hydrateFamilyBudgets(familyId)
         } catch (e: CancellationException) {
@@ -275,6 +299,12 @@ class SyncRepositoryImpl @Inject constructor(
                 }
             }
 
+            categorySeeder.seed(canonical.id)
+            pullCategories(
+                fetch = { categoryRemote.getByUserId(userId) },
+                accept = { it.familyId.isNullOrBlank() && it.walletId == canonical.id },
+            )
+
             val pendingCanonicalTxs = pendingTxs
                 .filter { it.walletId == canonical.id }
                 .map(transactionMapper::toDomain)
@@ -292,6 +322,7 @@ class SyncRepositoryImpl @Inject constructor(
     override suspend fun hasPendingSync(): Boolean =
         walletLocal.getPending().isNotEmpty() ||
             budgetLocal.getPending().isNotEmpty() ||
+            categoryLocal.getPending().isNotEmpty() ||
             transactionLocal.getPending().isNotEmpty() ||
             transactionLocal.getPendingDeletes().isNotEmpty()
 
@@ -306,12 +337,12 @@ class SyncRepositoryImpl @Inject constructor(
         val remote = transactionRemote.getById(pending.id)
         val expected = remote ?: pending.toExpectedTransaction()
         val month = monthKey(expected, cycleStartDay)
-        val budget = budgetMatch(expected, month)
+        val budgets = budgetMatches(expected, month)
         transactionRemote.deleteTransactionWithReverse(
             transactionId = pending.id,
             expected = expected,
-            budgetId = budget?.id,
-            budgetDelta = budgetDeltaFor(expected, budget, sign = -1),
+            budgetIds = budgets.map { it.id },
+            budgetDelta = budgetDeltaFor(expected, budgets, sign = -1),
             walletDelta = -walletDeltaFor(expected),
             summaries = summariesFor(expected, oldMonth = month, newMonth = null),
         )
@@ -325,12 +356,21 @@ class SyncRepositoryImpl @Inject constructor(
         val remote = transactionRemote.getById(local.id)
         val oldMonth = remote?.let { monthKey(it, cycleStartDay) }
         val newMonth = monthKey(local, cycleStartDay)
-        val oldBudget = if (remote != null && oldMonth != null) {
-            budgetMatch(remote, oldMonth)
+        val oldBudgets = if (remote != null && oldMonth != null) {
+            budgetMatches(remote, oldMonth)
         } else {
-            null
+            emptyList()
         }
-        val newBudget = budgetMatch(local, newMonth)
+        val matchedNewBudgets = budgetMatches(local, newMonth)
+        // A budget created after this expense already seeded the amount.
+        val newBudgets =
+            if (remote == null) {
+                matchedNewBudgets.filter { budget ->
+                    budget.createdAtEpochMs < entity.createdAtEpochMs
+                }
+            } else {
+                matchedNewBudgets
+            }
 
         transactionRemote.upsertTransactionWithSideEffects(
             transaction = local,
@@ -338,10 +378,10 @@ class SyncRepositoryImpl @Inject constructor(
             oldWalletId = remote?.walletId,
             oldWalletDelta = remote?.let { -walletDeltaFor(it) } ?: 0L,
             newWalletDelta = walletDeltaFor(local),
-            oldBudgetId = oldBudget?.id,
-            oldBudgetDelta = budgetDeltaFor(remote, oldBudget, sign = -1),
-            newBudgetId = newBudget?.id,
-            newBudgetDelta = budgetDeltaFor(local, newBudget, sign = +1),
+            oldBudgetIds = oldBudgets.map { it.id },
+            oldBudgetDelta = budgetDeltaFor(remote, oldBudgets, sign = -1),
+            newBudgetIds = newBudgets.map { it.id },
+            newBudgetDelta = budgetDeltaFor(local, newBudgets, sign = +1),
             summaries = summariesFor(local, oldMonth, newMonth),
         )
         transactionLocal.updateSyncStatus(entity.id, SyncStatus.SYNCED)
@@ -382,9 +422,38 @@ class SyncRepositoryImpl @Inject constructor(
             }
             transactionLocal.upsert(
                 transactionMapper.toEntity(
-                    transaction.copy(syncStatus = SyncStatus.SYNCED),
+                    transaction.copy(
+                        // Older family documents still carry the unscoped default id.
+                        categoryId = DefaultCategories.scopedId(
+                            categoryId = transaction.categoryId,
+                            walletId = transaction.walletId,
+                            familyId = transaction.familyId,
+                        ),
+                        syncStatus = SyncStatus.SYNCED,
+                    ),
                 ),
             )
+        }
+    }
+
+    /**
+     * Best effort: a category pull failure (offline, rules not published yet) must not
+     * block wallet, transaction, or budget hydration. Unsynced local edits win.
+     */
+    private suspend fun pullCategories(
+        fetch: suspend () -> List<Category>,
+        accept: (Category) -> Boolean,
+    ) {
+        try {
+            fetch().filter(accept).forEach { remote ->
+                val existing = categoryLocal.getById(remote.id)
+                if (existing != null && isUnsyncedLocal(existing.syncStatus)) return@forEach
+                categoryLocal.upsert(categoryMapper.toEntity(remote))
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // Seeded defaults stay usable until the next pull.
         }
     }
 
@@ -417,13 +486,13 @@ class SyncRepositoryImpl @Inject constructor(
     ) {
         val cycleStartDay = periodPreferences.observe().first().cycleStartDay
         val month = monthKey(old, cycleStartDay)
-        val budget = budgetMatch(old, month)
+        val budgets = budgetMatches(old, month)
         transactionLocal.applyDeletedTransactionAtomically(
             id = old.id,
             walletId = old.walletId,
             walletDelta = -walletDeltaFor(old),
-            budgetId = budget?.id,
-            budgetDelta = budgetDeltaFor(old, budget, sign = -1),
+            budgetIds = budgets.map { it.id },
+            budgetDelta = budgetDeltaFor(old, budgets, sign = -1),
             summaryUpsert = if (reverseSummary) {
                 summaryMapper.toEntity(summaryAfterReverse(old, month))
             } else {
@@ -543,25 +612,23 @@ class SyncRepositoryImpl @Inject constructor(
         }
     }
 
-    private suspend fun budgetMatch(transaction: Transaction, month: String): BudgetEntity? =
-        if (transaction.type == TransactionType.EXPENSE) {
-            budgetLocal.findBudgetForExpense(
-                month = month,
-                categoryId = transaction.categoryId,
-                familyId = transaction.familyId,
-            )
-        } else {
-            null
-        }
+    private suspend fun budgetMatches(transaction: Transaction, month: String): List<BudgetEntity> =
+        findBudgetsForExpense(
+            budgetLocal = budgetLocal,
+            categoryLocal = categoryLocal,
+            walletLocal = walletLocal,
+            transaction = transaction,
+            month = month,
+        )
 
     private fun budgetDeltaFor(
         transaction: Transaction?,
-        budget: BudgetEntity?,
+        budgets: List<BudgetEntity>,
         sign: Int,
     ): Long =
         if (transaction != null &&
             transaction.type == TransactionType.EXPENSE &&
-            budget != null
+            budgets.isNotEmpty()
         ) {
             transaction.amount * sign
         } else {
@@ -606,7 +673,14 @@ class SyncRepositoryImpl @Inject constructor(
             }
             budgetLocal.upsert(
                 budgetMapper.toEntity(
-                    budget.copy(syncStatus = SyncStatus.SYNCED),
+                    budget.copy(
+                        walletId = normalizeFamilyBudgetWalletId(
+                            familyId = budget.familyId,
+                            walletId = budget.walletId,
+                            categoryId = budget.categoryId,
+                        ),
+                        syncStatus = SyncStatus.SYNCED,
+                    ),
                 ),
             )
         }

@@ -28,6 +28,8 @@ class GetPeriodTotalsUseCaseTest {
                 familyId = null,
                 startDate = start,
                 endDate = end,
+                userId = null,
+                categoryIds = emptyList(),
             )
         } returns flowOf(totals)
 
@@ -48,6 +50,8 @@ class GetPeriodTotalsUseCaseTest {
                 familyId = null,
                 startDate = start,
                 endDate = end,
+                userId = null,
+                categoryIds = emptyList(),
             )
         }
     }
@@ -60,12 +64,25 @@ class GetPeriodTotalsUseCaseTest {
                 familyId = null,
                 startDate = null,
                 endDate = null,
+                userId = null,
+                categoryIds = emptyList(),
             )
         } returns flowOf(PeriodTotals())
 
         useCase().test {
             assertThat(awaitItem()).isEqualTo(PeriodTotals())
             awaitComplete()
+        }
+
+        verify(exactly = 1) {
+            repo.observePeriodTotals(
+                walletId = null,
+                familyId = null,
+                startDate = null,
+                endDate = null,
+                userId = null,
+                categoryIds = emptyList(),
+            )
         }
     }
 
@@ -77,12 +94,84 @@ class GetPeriodTotalsUseCaseTest {
                 familyId = "fam-1",
                 startDate = null,
                 endDate = null,
+                userId = null,
+                categoryIds = emptyList(),
             )
         } returns flowOf(PeriodTotals(expenseTotal = 80_000L))
 
         useCase(GetPeriodTotalsUseCase.Params(familyId = "fam-1")).test {
             assertThat(awaitItem().expenseTotal).isEqualTo(80_000L)
             awaitComplete()
+        }
+    }
+
+    @Test
+    fun `forwards userId to repository`() = runTest {
+        every {
+            repo.observePeriodTotals(
+                walletId = null,
+                familyId = "fam-1",
+                startDate = null,
+                endDate = null,
+                userId = "u-2",
+                categoryIds = emptyList(),
+            )
+        } returns flowOf(PeriodTotals(expenseTotal = 40_000L))
+
+        useCase(
+            GetPeriodTotalsUseCase.Params(
+                familyId = "fam-1",
+                userId = "u-2",
+            ),
+        ).test {
+            assertThat(awaitItem().expenseTotal).isEqualTo(40_000L)
+            awaitComplete()
+        }
+
+        verify(exactly = 1) {
+            repo.observePeriodTotals(
+                walletId = null,
+                familyId = "fam-1",
+                startDate = null,
+                endDate = null,
+                userId = "u-2",
+                categoryIds = emptyList(),
+            )
+        }
+    }
+
+    @Test
+    fun `forwards categoryIds to repository`() = runTest {
+        every {
+            repo.observePeriodTotals(
+                walletId = "wallet-1",
+                familyId = null,
+                startDate = null,
+                endDate = null,
+                userId = null,
+                categoryIds = listOf("cat_makanan"),
+            )
+        } returns flowOf(PeriodTotals(expenseTotal = 25_000L))
+
+        useCase(
+            GetPeriodTotalsUseCase.Params(
+                walletId = "wallet-1",
+                categoryIds = listOf("cat_makanan"),
+            ),
+        ).test {
+            assertThat(awaitItem().expenseTotal).isEqualTo(25_000L)
+            awaitComplete()
+        }
+
+        verify(exactly = 1) {
+            repo.observePeriodTotals(
+                walletId = "wallet-1",
+                familyId = null,
+                startDate = null,
+                endDate = null,
+                userId = null,
+                categoryIds = listOf("cat_makanan"),
+            )
         }
     }
 }

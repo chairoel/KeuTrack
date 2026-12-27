@@ -11,9 +11,7 @@ import com.mascill.keutrack.core.domain.model.WalletType
 import com.mascill.keutrack.core.domain.model.WalletUiPreferences
 import com.mascill.keutrack.core.domain.repository.FamilyRepository
 import com.mascill.keutrack.core.domain.repository.UserRepository
-import com.mascill.keutrack.core.domain.usecase.GetCategoriesUseCase
 import com.mascill.keutrack.core.domain.usecase.GetPeriodTotalsUseCase
-import com.mascill.keutrack.core.domain.usecase.GetTransactionsUseCase
 import com.mascill.keutrack.core.domain.usecase.GetWalletSummaryUseCase
 import com.mascill.keutrack.core.domain.usecase.ObservePeriodPreferencesUseCase
 import com.mascill.keutrack.core.domain.usecase.ObserveWalletUiPreferencesUseCase
@@ -45,9 +43,7 @@ class DashboardViewModel @Inject constructor(
     userRepository: UserRepository,
     familyRepository: FamilyRepository,
     getWalletSummary: GetWalletSummaryUseCase,
-    getTransactions: GetTransactionsUseCase,
     getPeriodTotals: GetPeriodTotalsUseCase,
-    getCategories: GetCategoriesUseCase,
     observeWalletUiPreferences: ObserveWalletUiPreferencesUseCase,
     observePeriodPreferences: ObservePeriodPreferencesUseCase,
     private val setWalletBalanceVisibility: SetWalletBalanceVisibilityUseCase,
@@ -60,6 +56,7 @@ class DashboardViewModel @Inject constructor(
     private val _syncError = MutableStateFlow<String?>(null)
     private val _isPersonalWalletSyncing = MutableStateFlow(false)
     private val _isFamilyWalletSyncing = MutableStateFlow(false)
+    private val _isFamilyWalletsExpanded = MutableStateFlow(false)
 
     private val periodTotalsFlow =
         observePeriodPreferences().flatMapLatest { prefs ->
@@ -113,13 +110,9 @@ class DashboardViewModel @Inject constructor(
                 )
             },
             getWalletSummary(),
-            getTransactions(GetTransactionsUseCase.Params(limit = RECENT_TX_LIMIT)),
             periodTotalsFlow,
-            getCategories(),
-        ) { session, walletSummary, transactions, periodTotals, categories ->
-            val categoriesById = categories.associateBy { it.id }
-            val walletTypes = DashboardUiMapper.mapWalletTypes(walletSummary)
-
+            _isFamilyWalletsExpanded,
+        ) { session, walletSummary, periodTotals, familyWalletsExpanded ->
             DashboardUIState(
                 isLoading = false,
                 errorMessage = session.syncError,
@@ -137,12 +130,9 @@ class DashboardViewModel @Inject constructor(
                         priorNet = periodTotals.prior.netBalance,
                         cycleStartDay = periodTotals.cycleStartDay,
                     ),
-                recentTransactions =
-                    DashboardUiMapper.toTransactionRows(
-                        transactions = transactions,
-                        categoriesById = categoriesById,
-                        walletsById = walletTypes,
-                    ),
+                personalWalletId = walletSummary.personalWallet?.id,
+                familyWallets = DashboardUiMapper.toFamilyWalletRows(walletSummary.familyWallets),
+                isFamilyWalletsExpanded = familyWalletsExpanded,
                 isPersonalBalanceVisible = session.walletUiPreferences.isPersonalBalanceVisible,
                 isFamilyBalanceVisible = session.walletUiPreferences.isFamilyBalanceVisible,
                 isPersonalWalletSyncing = session.isPersonalWalletSyncing,
@@ -251,6 +241,10 @@ class DashboardViewModel @Inject constructor(
         )
     }
 
+    fun onToggleFamilyWalletsExpanded() {
+        _isFamilyWalletsExpanded.update { expanded -> !expanded }
+    }
+
     private fun persistBalanceVisibility(
         walletType: WalletType,
         visible: Boolean,
@@ -267,7 +261,6 @@ class DashboardViewModel @Inject constructor(
     }
 
     private companion object {
-        const val RECENT_TX_LIMIT = 5
         const val ERR_LOAD_FAILED = "Gagal memuat dashboard"
         const val ERR_SYNC_PERSONAL =
             "Gagal memuat dompet. Coba buka ulang Dashboard."

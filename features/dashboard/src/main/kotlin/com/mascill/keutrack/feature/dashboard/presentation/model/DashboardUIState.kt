@@ -15,9 +15,17 @@ data class DashboardUIState(
     val familyMemberInitials: List<String> = emptyList(),
     val familySharedSummary: String = "",
     val monthChangeLabel: String? = null,
-    val recentTransactions: List<TransactionRowUi> = emptyList(),
+    val personalWalletId: String? = null,
+    val familyWallets: List<DashboardFamilyWalletRowUi> = emptyList(),
+    val isFamilyWalletsExpanded: Boolean = false,
     val isPersonalBalanceVisible: Boolean = true,
     val isFamilyBalanceVisible: Boolean = true,
     val isPersonalWalletSyncing: Boolean = false,
     val isFamilyWalletSyncing: Boolean = false,
+)
+
+data class DashboardFamilyWalletRowUi(
+    val id: String,
+    val name: String,
+    val balanceLabel: String,
 )

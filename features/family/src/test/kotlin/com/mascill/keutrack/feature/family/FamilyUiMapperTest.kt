@@ -6,6 +6,7 @@ import com.mascill.keutrack.core.common.utils.PeriodLabels
 import com.mascill.keutrack.core.domain.model.Budget
 import com.mascill.keutrack.core.domain.model.Category
 import com.mascill.keutrack.core.domain.model.CategoryType
+import com.mascill.keutrack.core.domain.model.DefaultCategories
 import com.mascill.keutrack.core.domain.model.FamilyGroup
 import com.mascill.keutrack.core.domain.model.FamilyRole
 import com.mascill.keutrack.core.domain.model.Transaction
@@ -64,35 +65,35 @@ class FamilyUiMapperTest {
     fun `budget rows merge member budgets into one row per category`() {
         val budgets =
             listOf(
-                budget(id = "b-1", categoryId = "cat_food", spent = 400_000L, limit = 1_000_000L),
-                budget(id = "b-2", categoryId = "cat_food", spent = 200_000L, limit = 500_000L),
-                budget(id = "b-3", categoryId = "cat_school", spent = 950_000L, limit = 1_000_000L),
+                budget(id = "b-1", categoryId = "cat_makanan", spent = 400_000L, limit = 1_000_000L),
+                budget(id = "b-2", categoryId = "cat_makanan", spent = 200_000L, limit = 500_000L),
+                budget(id = "b-3", categoryId = "cat_pendidikan", spent = 950_000L, limit = 1_000_000L),
             )
         val categories =
             mapOf(
-                "cat_food" to category("cat_food", "Household"),
-                "cat_school" to category("cat_school", "Education"),
+                "cat_makanan" to category("cat_makanan", "Household"),
+                "cat_pendidikan" to category("cat_pendidikan", "Education"),
             )
 
         val rows = FamilyUiMapper.toBudgetRows(budgets, categories)
 
-        assertThat(rows.map { it.title }).containsExactly("Education", "Household").inOrder()
-        assertThat(rows.first { it.title == "Household" }.spentLabel).isEqualTo("Rp 600.000")
-        assertThat(rows.first { it.title == "Household" }.capLabel).isEqualTo("Rp 1.500.000")
-        assertThat(rows.first { it.title == "Education" }.title).isEqualTo("Education")
+        assertThat(rows.map { it.title }).containsExactly("Pendidikan", "Makanan").inOrder()
+        assertThat(rows.first { it.title == "Makanan" }.spentLabel).isEqualTo("Rp 600.000")
+        assertThat(rows.first { it.title == "Makanan" }.capLabel).isEqualTo("Rp 1.500.000")
+        assertThat(rows.first { it.title == "Pendidikan" }.title).isEqualTo("Pendidikan")
     }
 
     @Test
     fun `budget rows come from expense categories when no budgets exist`() {
         val txs =
             listOf(
-                expense(userId = "u-siti", addedByName = "Siti", amount = 300_000L, categoryId = "cat_food"),
-                expense(userId = "u-budi", addedByName = "Budi", amount = 200_000L, categoryId = "cat_school"),
+                expense(userId = "u-siti", addedByName = "Siti", amount = 300_000L, categoryId = "cat_makanan"),
+                expense(userId = "u-budi", addedByName = "Budi", amount = 200_000L, categoryId = "cat_pendidikan"),
             )
         val categories =
             mapOf(
-                "cat_food" to category("cat_food", "Household"),
-                "cat_school" to category("cat_school", "Education"),
+                "cat_makanan" to category("cat_makanan", "Household"),
+                "cat_pendidikan" to category("cat_pendidikan", "Education"),
             )
 
         val rows =
@@ -102,16 +103,16 @@ class FamilyUiMapperTest {
                 transactions = txs,
             )
 
-        assertThat(rows.map { it.title }).containsExactly("Household", "Education").inOrder()
-        assertThat(rows.first { it.title == "Household" }.spentLabel).isEqualTo("Rp 300.000")
-        assertThat(rows.first { it.title == "Education" }.spentLabel).isEqualTo("Rp 200.000")
-        assertThat(rows.first { it.title == "Household" }.footnote)
+        assertThat(rows.map { it.title }).containsExactly("Makanan", "Pendidikan").inOrder()
+        assertThat(rows.first { it.title == "Makanan" }.spentLabel).isEqualTo("Rp 300.000")
+        assertThat(rows.first { it.title == "Pendidikan" }.spentLabel).isEqualTo("Rp 200.000")
+        assertThat(rows.first { it.title == "Makanan" }.footnote)
             .isEqualTo("60% dari pengeluaran keluarga")
-        assertThat(rows.first { it.title == "Household" }.barColorHex).isEqualTo("#FF7043")
-        assertThat(rows.first { it.title == "Household" }.hasLimit).isFalse()
-        assertThat(rows.first { it.title == "Household" }.tone).isEqualTo(FamilyBudgetBarTone.Neutral)
-        assertThat(rows.first { it.title == "Household" }.categoryId).isEqualTo("cat_food")
-        assertThat(rows.first { it.title == "Household" }.muted).isTrue()
+        assertThat(rows.first { it.title == "Makanan" }.barColorHex).isEqualTo("#FF7043")
+        assertThat(rows.first { it.title == "Makanan" }.hasLimit).isFalse()
+        assertThat(rows.first { it.title == "Makanan" }.tone).isEqualTo(FamilyBudgetBarTone.Neutral)
+        assertThat(rows.first { it.title == "Makanan" }.categoryId).isEqualTo("cat_makanan")
+        assertThat(rows.first { it.title == "Makanan" }.muted).isTrue()
     }
 
     @Test
@@ -151,6 +152,32 @@ class FamilyUiMapperTest {
     }
 
     @Test
+    fun `filterSharedBudgets drops wallet scoped family budgets`() {
+        val family =
+            budget(
+                id = "b-family",
+                categoryId = "cat_makanan",
+                spent = 100_000L,
+                limit = 1_000_000L,
+            )
+        val wallet =
+            budget(
+                id = "b-wallet",
+                categoryId = "w-anak_cat_makanan",
+                spent = 20_000L,
+                limit = 300_000L,
+            ).copy(walletId = "w-anak")
+
+        val filtered =
+            FamilyUiMapper.filterSharedBudgets(
+                budgets = listOf(family, wallet),
+                familyId = "fam-1",
+            )
+
+        assertThat(filtered).containsExactly(family)
+    }
+
+    @Test
     fun `filterSharedBudgets is empty when user has no family`() {
         val shared =
             budget(
@@ -174,13 +201,13 @@ class FamilyUiMapperTest {
     fun `budget rows use transaction spent against shared budget limit`() {
         val txs =
             listOf(
-                expense(userId = "u-siti", addedByName = "Siti", amount = 400_000L, categoryId = "cat_food"),
+                expense(userId = "u-siti", addedByName = "Siti", amount = 400_000L, categoryId = "cat_makanan"),
             )
-        val categories = mapOf("cat_food" to category("cat_food", "Household"))
+        val categories = mapOf("cat_makanan" to category("cat_makanan", "Household"))
 
         val rows =
             FamilyUiMapper.toBudgetRows(
-                budgets = listOf(budget(id = "b-1", categoryId = "cat_food", spent = 10L, limit = 1_000_000L)),
+                budgets = listOf(budget(id = "b-1", categoryId = "cat_makanan", spent = 10L, limit = 1_000_000L)),
                 categoriesById = categories,
                 transactions = txs,
             )
@@ -191,7 +218,7 @@ class FamilyUiMapperTest {
         assertThat(rows.first().footnote).isEqualTo("On track — sisa Rp 600.000")
         assertThat(rows.first().hasLimit).isTrue()
         assertThat(rows.first().tone).isEqualTo(FamilyBudgetBarTone.Success)
-        assertThat(rows.first().categoryId).isEqualTo("cat_food")
+        assertThat(rows.first().categoryId).isEqualTo("cat_makanan")
         assertThat(rows.first().muted).isFalse()
     }
 
@@ -265,21 +292,21 @@ class FamilyUiMapperTest {
                     listOf(
                         budget(
                             id = "b-food",
-                            categoryId = "cat_food",
+                            categoryId = "cat_makanan",
                             spent = 300_000L,
                             limit = 1_000_000L,
                         ),
                         budget(
                             id = "b-shop",
-                            categoryId = "cat_shop",
+                            categoryId = "cat_belanja",
                             spent = 200_000L,
                             limit = 1_000_000L,
                         ),
                     ),
                 categoriesById =
                     mapOf(
-                        "cat_food" to category("cat_food", "Makanan", color = "#FF7043"),
-                        "cat_shop" to category("cat_shop", "Belanja", color = "#FFA726"),
+                        "cat_makanan" to category("cat_makanan", "Makanan", color = "#FF7043"),
+                        "cat_belanja" to category("cat_belanja", "Belanja", color = "#FFA726"),
                     ),
             )
 
@@ -337,6 +364,35 @@ class FamilyUiMapperTest {
         assertThat(state.selectedMonthLabel).isEqualTo("Agustus 2026")
         assertThat(state.canSelectNextMonth).isFalse()
         assertThat(state.canSelectPreviousMonth).isTrue()
+        assertThat(state.hasFamilyWallet).isTrue()
+        assertThat(state.familyWallets).hasSize(1)
+    }
+
+    @Test
+    fun `hasFamilyWallet stays true when remaining active wallet is not the oldest`() {
+        val newer =
+            familyWallet().copy(
+                id = "w-anak",
+                name = "Anak",
+                createdAt = Instant.parse("2026-09-01T00:00:00Z"),
+            )
+        val state =
+            FamilyUiMapper.toUiState(
+                user = user(familyId = "fam-1", familyRole = FamilyRole.MEMBER.value),
+                familyGroup = familyGroup(),
+                walletSummary = WalletSummary(null, listOf(newer), 0L, newer.balance),
+                selectedMonthTxs = emptyList(),
+                priorMonthTxs = emptyList(),
+                budgets = emptyList(),
+                categoriesById = emptyMap(),
+                selectedPeriod = PeriodBounds.containing(LocalDate.of(2026, 8, 15), 1),
+                cycleStartDay = 1,
+                today = LocalDate.of(2026, 8, 15),
+            )
+
+        assertThat(state.hasFamilyWallet).isTrue()
+        assertThat(state.familyWalletId).isEqualTo("w-anak")
+        assertThat(state.familyWallets.map { it.id }).containsExactly("w-anak")
     }
 
     @Test
@@ -383,8 +439,76 @@ class FamilyUiMapperTest {
                 today = LocalDate.of(2026, 8, 15),
             )
 
-        assertThat(state.expenseCategories.map { it.id }).containsExactly("cat_food")
-        assertThat(state.expenseCategories.first().name).isEqualTo("Makanan")
+        assertThat(state.expenseCategories.map { it.id })
+            .containsExactlyElementsIn(
+                DefaultCategories.templates
+                    .filter { it.type == CategoryType.EXPENSE }
+                    .map { it.key },
+            )
+        assertThat(state.expenseCategories.map { it.name }).isInOrder(String.CASE_INSENSITIVE_ORDER)
+    }
+
+    @Test
+    fun `toBudgetRows merges a default category across wallets and hides custom ones`() {
+        val rows =
+            FamilyUiMapper.toBudgetRows(
+                budgets = emptyList(),
+                categoriesById = mapOf("custom-1" to category("custom-1", "Oleh-oleh")),
+                transactions =
+                    listOf(
+                        expense("u-siti", "Siti", 100_000L, categoryId = "w-a_cat_makanan"),
+                        expense("u-budi", "Budi", 50_000L, categoryId = "w-b_cat_makanan"),
+                        expense("u-budi", "Budi", 10_000L, categoryId = "custom-1"),
+                    ),
+            )
+
+        val food = rows.single { it.categoryId == "cat_makanan" }
+        assertThat(food.title).isEqualTo("Makanan")
+        assertThat(food.spentLabel).contains("150")
+        assertThat(food.canSetTarget).isTrue()
+        assertThat(rows.none { it.categoryId == "custom-1" }).isTrue()
+    }
+
+    @Test
+    fun `shared budget uses the stored color when family wallets agree`() {
+        val rows =
+            FamilyUiMapper.toBudgetRows(
+                budgets = emptyList(),
+                categoriesById =
+                    mapOf(
+                        "w-a_cat_makanan" to
+                            familyDefault("w-a_cat_makanan", "w-a", color = "#42A5F5"),
+                        "w-b_cat_makanan" to
+                            familyDefault("w-b_cat_makanan", "w-b", color = "#42A5F5"),
+                    ),
+                transactions =
+                    listOf(
+                        expense("u-siti", "Siti", 100_000L, categoryId = "w-a_cat_makanan"),
+                    ),
+            )
+
+        assertThat(rows.single().barColorHex).isEqualTo("#42A5F5")
+    }
+
+    @Test
+    fun `shared budget keeps the catalog color when family wallets disagree`() {
+        val rows =
+            FamilyUiMapper.toBudgetRows(
+                budgets = emptyList(),
+                categoriesById =
+                    mapOf(
+                        "w-a_cat_makanan" to
+                            familyDefault("w-a_cat_makanan", "w-a", color = "#42A5F5"),
+                        "w-b_cat_makanan" to
+                            familyDefault("w-b_cat_makanan", "w-b", color = "#FF7043"),
+                    ),
+                transactions =
+                    listOf(
+                        expense("u-siti", "Siti", 100_000L, categoryId = "w-a_cat_makanan"),
+                    ),
+            )
+
+        assertThat(rows.single().barColorHex).isEqualTo("#FF7043")
     }
 
     @Test
@@ -449,8 +573,6 @@ class FamilyUiMapperTest {
         assertThat(state.monthlyTotalExpense).isEqualTo(200_000L)
         assertThat(state.spendSegments).hasSize(1)
         assertThat(state.spendSegments.first().label).isEqualTo("Siti")
-        assertThat(state.historyRows).hasSize(1)
-        assertThat(state.historyRows.first().addedByLabel).isEqualTo("Siti")
         assertThat(state.showInsightCard).isTrue()
         assertThat(state.canEditBudgets).isFalse()
         assertThat(state.canSelectNextMonth).isTrue()
@@ -464,12 +586,12 @@ class FamilyUiMapperTest {
                 listOf(
                     budget(
                         id = "b-1",
-                        categoryId = "cat_food",
+                        categoryId = "cat_makanan",
                         spent = spent,
                         limit = limit,
                     ),
                 ),
-            categoriesById = mapOf("cat_food" to category("cat_food", "Household")),
+            categoriesById = mapOf("cat_makanan" to category("cat_makanan", "Household")),
         ).first()
 
     private fun user(
@@ -546,9 +668,27 @@ class FamilyUiMapperTest {
     private fun category(id: String, name: String, color: String = "#FF7043"): Category =
         Category(
             id = id,
+            walletId = "w-fam",
             name = name,
             icon = "Restaurant",
             color = color,
             type = CategoryType.EXPENSE,
+        )
+
+    private fun familyDefault(
+        id: String,
+        walletId: String,
+        color: String,
+    ): Category =
+        Category(
+            id = id,
+            walletId = walletId,
+            familyId = "fam-1",
+            name = "Makanan",
+            icon = "Restaurant",
+            color = color,
+            type = CategoryType.EXPENSE,
+            isDefault = true,
+            defaultKey = "cat_makanan",
         )
 }

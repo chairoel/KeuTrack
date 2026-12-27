@@ -9,10 +9,16 @@ import javax.inject.Inject
 class GetCategoriesUseCase @Inject constructor(
     private val categoryRepository: CategoryRepository,
 ) {
-    operator fun invoke(type: CategoryType? = null): Flow<List<Category>> =
-        if (type != null) {
-            categoryRepository.observeCategoriesByType(type)
-        } else {
-            categoryRepository.observeCategories()
-        }
+    data class Params(
+        val walletId: String,
+        val type: CategoryType? = null,
+        val includeArchived: Boolean = false,
+    )
+
+    operator fun invoke(params: Params): Flow<List<Category>> =
+        categoryRepository.observeCategories(
+            walletId = params.walletId,
+            type = params.type,
+            includeArchived = params.includeArchived,
+        )
 }

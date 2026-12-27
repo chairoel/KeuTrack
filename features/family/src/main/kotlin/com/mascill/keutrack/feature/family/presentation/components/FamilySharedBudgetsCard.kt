@@ -17,14 +17,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
-import androidx.core.graphics.toColorInt
 import com.mascill.keutrack.core.designsystem.component.KeuTrackButton
 import com.mascill.keutrack.core.designsystem.component.KeuTrackProgressBar
+import com.mascill.keutrack.core.designsystem.component.parseCategoryColor
 import com.mascill.keutrack.core.designsystem.model.KeuTrackButtonStyle
 import com.mascill.keutrack.core.designsystem.theme.KeuTrackTheme
-import com.mascill.keutrack.feature.family.presentation.model.DEFAULT_BUDGET_BAR_COLOR
 import com.mascill.keutrack.feature.family.presentation.model.FamilyBudgetBarTone
 import com.mascill.keutrack.feature.family.presentation.model.FamilyBudgetRowUi
 import com.mascill.keutrack.feature.family.presentation.model.toProgressTone
@@ -111,7 +109,7 @@ fun FamilySharedBudgetsCard(
                 budgetRows.forEach { row ->
                     FamilyBudgetRow(
                         row = row,
-                        onClick = if (canEdit) {
+                        onClick = if (canEdit && row.canSetTarget) {
                             { onRowClick(row.categoryId) }
                         } else {
                             null
@@ -185,11 +183,3 @@ private fun FamilyBudgetRow(
         }
     }
 }
-
-private fun parseCategoryColor(hex: String): Color =
-    try {
-        val normalized = if (hex.startsWith("#")) hex else "#$hex"
-        Color(normalized.toColorInt())
-    } catch (_: IllegalArgumentException) {
-        Color(DEFAULT_BUDGET_BAR_COLOR.toColorInt())
-    }

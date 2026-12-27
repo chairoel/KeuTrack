@@ -13,6 +13,7 @@ data class WalletSummary(
     val totalPersonalBalance: Long,
     val totalFamilyBalance: Long,
     val personalWallets: List<Wallet> = listOfNotNull(personalWallet),
+    val archivedFamilyWalletIds: Set<String> = emptySet(),
 )
 
 class GetWalletSummaryUseCase @Inject constructor(
@@ -20,14 +21,23 @@ class GetWalletSummaryUseCase @Inject constructor(
 ) {
     operator fun invoke(): Flow<WalletSummary> =
         walletRepository.observeWallets().map { wallets ->
-            val personal = wallets.filter { it.type == WalletType.PERSONAL }
-            val family = wallets.filter { it.type == WalletType.FAMILY }
+            val personal = wallets.filter { it.type == WalletType.PERSONAL && !it.isArchived }
+            val family =
+                wallets
+                    .filter { it.type == WalletType.FAMILY && !it.isArchived }
+                    .sortedBy { it.createdAt }
+            val archivedFamilyIds =
+                wallets
+                    .filter { it.type == WalletType.FAMILY && it.isArchived }
+                    .map { it.id }
+                    .toSet()
             WalletSummary(
                 personalWallet = personal.firstOrNull(),
                 familyWallets = family,
                 totalPersonalBalance = personal.sumOf { it.balance },
                 totalFamilyBalance = family.sumOf { it.balance },
                 personalWallets = personal,
+                archivedFamilyWalletIds = archivedFamilyIds,
             )
         }
 }

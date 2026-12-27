@@ -20,7 +20,10 @@ interface BudgetDao {
     @Query(
         """
         SELECT * FROM budgets
-        WHERE month = :month AND categoryId = :categoryId AND familyId = :familyId
+        WHERE month = :month
+          AND categoryId = :categoryId
+          AND familyId = :familyId
+          AND walletId IS NULL
         ORDER BY createdAtEpochMs ASC
         LIMIT 1
         """,
@@ -34,7 +37,24 @@ interface BudgetDao {
     @Query(
         """
         SELECT * FROM budgets
-        WHERE month = :month AND categoryId = :categoryId AND familyId IS NULL
+        WHERE month = :month AND walletId = :walletId AND categoryId = :categoryId
+        ORDER BY createdAtEpochMs ASC
+        LIMIT 1
+        """,
+    )
+    suspend fun getByMonthWalletAndCategory(
+        month: String,
+        walletId: String,
+        categoryId: String,
+    ): BudgetEntity?
+
+    @Query(
+        """
+        SELECT * FROM budgets
+        WHERE month = :month
+          AND categoryId = :categoryId
+          AND familyId IS NULL
+          AND walletId IS NULL
         ORDER BY createdAtEpochMs ASC
         LIMIT 1
         """,

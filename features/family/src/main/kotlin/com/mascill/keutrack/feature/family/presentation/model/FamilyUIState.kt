@@ -15,7 +15,6 @@ data class FamilyUIState(
     val monthlyTotalExpense: Long = 0L,
     val spendSegments: List<FamilySpendSegment> = emptyList(),
     val budgetRows: List<FamilyBudgetRowUi> = emptyList(),
-    val historyRows: List<FamilyHistoryRowUi> = emptyList(),
     val insightTitle: String = "",
     val insightBody: String = "",
     val insightCtaLabel: String = "",
@@ -31,6 +30,13 @@ data class FamilyUIState(
     val canSelectNextMonth: Boolean = false,
     val canSelectPreviousMonth: Boolean = true,
     val expenseCategories: List<FamilyBudgetCategoryOption> = emptyList(),
+    val familyWallets: List<FamilyWalletRowUi> = emptyList(),
+)
+
+data class FamilyWalletRowUi(
+    val id: String,
+    val name: String,
+    val balanceLabel: String,
 )
 
 data class FamilyBudgetCategoryOption(

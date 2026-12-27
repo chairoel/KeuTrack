@@ -21,6 +21,12 @@ class BudgetLocalDataSourceImpl @Inject constructor(
         familyId: String,
     ): BudgetEntity? = dao.getByMonthCategoryAndFamily(month, categoryId, familyId)
 
+    override suspend fun getByMonthWalletAndCategory(
+        month: String,
+        walletId: String,
+        categoryId: String,
+    ): BudgetEntity? = dao.getByMonthWalletAndCategory(month, walletId, categoryId)
+
     override suspend fun getByMonthCategoryPersonal(
         month: String,
         categoryId: String,

@@ -23,6 +23,7 @@ class WalletMapper @Inject constructor() {
             syncStatus = runCatching { SyncStatus.valueOf(entity.syncStatus) }
                 .getOrDefault(SyncStatus.SYNCED),
             createdAt = Instant.ofEpochMilli(entity.createdAtEpochMs),
+            archivedAt = entity.archivedAtEpochMs?.let(Instant::ofEpochMilli),
         )
 
     fun toEntity(domain: Wallet): WalletEntity =
@@ -38,5 +39,6 @@ class WalletMapper @Inject constructor() {
             color = domain.color,
             syncStatus = domain.syncStatus.name,
             createdAtEpochMs = domain.createdAt.toEpochMilli(),
+            archivedAtEpochMs = domain.archivedAt?.toEpochMilli(),
         )
 }

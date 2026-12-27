@@ -41,6 +41,14 @@ class BudgetRepositoryImpl @Inject constructor(
         local.getByMonthCategoryAndFamily(month, categoryId, familyId)
             ?.let(budgetMapper::toDomain)
 
+    override suspend fun findWalletBudget(
+        walletId: String,
+        categoryId: String,
+        month: String,
+    ): Budget? =
+        local.getByMonthWalletAndCategory(month, walletId, categoryId)
+            ?.let(budgetMapper::toDomain)
+
     override suspend fun createBudget(budget: Budget) {
         try {
             val pending =

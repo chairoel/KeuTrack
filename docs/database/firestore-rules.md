@@ -1,6 +1,6 @@
 # Firestore Security Rules (KeuTrack)
 
-**Last updated:** 13 September 2026 (Phase 17e — tx update/delete author-only; budget `spent` member)
+**Last updated:** 24 December 2026 (Phase 21 — wallet-scoped categories)
 
 This document explains the Firestore security rules used by KeuTrack and includes a copy you can paste into the Firebase Console.
 
@@ -29,12 +29,11 @@ KeuTrack is offline-first: the app writes to Room first, then WorkManager syncs 
 |------|----------------|-----------------|
 | `/users/{uid}` | Only that user | Path `uid` == `request.auth.uid` |
 | `/users/{uid}/category_summaries/{period}` | Only that user | Same as parent `uid` |
-| `/wallets/{walletId}` | Owner **or** family member (read); owner write; members may update `balance` only | `ownerId` / `familyId` |
+| `/wallets/{walletId}` | Owner **or** family member (read); creator write metadata/`archivedAt`/`balance`; family owner may rename/archive; other members `balance` only; family wallet delete denied | `ownerId` / `familyId` |
 | `/transactions/{txId}` | Author **or** family member (read); author create / update / delete | `userId` / `familyId` |
 | `/budgets/{budgetId}` | Creator **or** family member (read/list); creator full write; members may update `spent` only | `userId` / `familyId` |
+| `/categories/{categoryId}` | Personal: owner only (get/write). Family: any family member (get/write). Delete denied (archive instead) | `userId` / `familyId` |
 | `/family_groups/{familyId}` | Signed-in members (create/join) | `ownerId` / `memberIds` |
-
-**Not covered yet:** `/categories`. Those writes will be denied until rules are added.
 
 ### Phase 6 notes
 
@@ -66,6 +65,32 @@ KeuTrack is offline-first: the app writes to Room first, then WorkManager syncs 
 - Category summaries stay owner-only. Do not loosen so a member can write another user’s summary.
 - If Console still has 17d (`isFamilyMember` on tx `update`/`delete`), **revert and Publish**. Editing this markdown does not change live rules.
 
+### Phase 20 notes (family multi wallet)
+
+- Family members may **create** a wallet with `type == 'family'` when `familyId` is their group (`isFamilyMember`). Personal create stays `ownerId == uid` and does not require `familyId`.
+- Wallet **creator** (`ownerId`) may update name / icon / color / `archivedAt` / `balance`. Identity fields `ownerId`, `familyId`, and `type` cannot change.
+- Family **group owner** (`isFamilyOwner`) may update `name` / `archivedAt` on `type == 'family'` wallets of that group, even if they did not create the wallet.
+- Other family members stay **balance-only** (transaction side-effects).
+- Client **delete** of a family wallet is denied. Archive is an `archivedAt` update. Personal owner delete may remain.
+- Docs without `archivedAt` are active. Publish these rules before 2-account QA.
+
+### Phase 21 notes (wallet categories)
+
+- A category belongs to a wallet (`walletId`). Family docs carry `familyId`; personal docs have `familyId == null` and `userId == auth`.
+- `userId` is the **wallet** owner, so a member adding a category to another member's family wallet is authorised by `familyId` membership, not by `userId`.
+- Only user changes are pushed. Untouched defaults are seeded on each device and have no document.
+- Document id is the category id, except personal defaults: `{walletId}_{defaultKey}` (the local id `cat_*` is the same for every user).
+- `walletId`, `familyId`, `userId`, and `defaultKey` cannot change. Client delete is denied; archive is an `archivedAt` update.
+- `list` is signed-in only (same MVP caveat as 6c), so category **names** are readable by any signed-in user who queries them. Harden together with wallets/transactions.
+- Until these rules are published, category changes stay local (`FAILED`, retried later); wallets, transactions, and budgets keep syncing.
+
+### Phase 22 notes (family + wallet budgets)
+
+- Family-scope budgets keep `familyId`, store `categoryId` as the default key (`cat_makanan`), and set `walletId` to null.
+- Wallet-scope budgets keep `familyId` so the existing family pull hydrates them, and set `walletId` plus the wallet's own `categoryId`.
+- Member expense create/edit/delete may increment `spent` on every matched budget document. Rules stay spent-only for members; no new Publish is required if Phase 17 spent updates are already live.
+- Client budget upsert writes `spent` only when creating the document. Later limit edits leave remote `spent` unchanged so transaction increment/reverse stays the source of truth.
+
 ---
 
 ## Helper functions
@@ -86,11 +111,20 @@ function isFamilyMember(familyId) {
     && request.auth.uid in
       get(/databases/$(database)/documents/family_groups/$(familyId)).data.memberIds;
 }
+
+function isFamilyOwner(familyId) {
+  return signedIn()
+    && familyId is string
+    && familyId.size() > 0
+    && get(/databases/$(database)/documents/family_groups/$(familyId)).data.ownerId
+      == request.auth.uid;
+}
 ```
 
 - `signedIn()` — user must be logged in.
 - `isOwner(uid)` — logged-in user’s UID must match the path or document owner.
 - `isFamilyMember(familyId)` — UID is listed in `family_groups/{familyId}.memberIds`.
+- `isFamilyOwner(familyId)` — UID matches `family_groups/{familyId}.ownerId`.
 
 ---
 
@@ -103,7 +137,7 @@ For top-level money collections (`wallets`, `transactions`, `budgets`):
 2. **Get (including missing docs)** — allow when `resource == null` **or** the existing doc belongs to the signed-in user **or** the user is a family member on `familyId` (wallets, transactions, **budgets**).  
    Required because sync does `get()` before create (idempotency). A rule that only checks `resource.data.userId` **denies** reads of non-existent docs → `PERMISSION_DENIED`.
 3. **Update / delete**
-   - **Wallets:** owner full update; family members may change **only** `balance` (SyncWorker increment). Delete stays owner-only.
+   - **Wallets:** creator may update metadata, `archivedAt`, and `balance` without changing `ownerId`/`familyId`/`type`. Family owner may update `name`/`archivedAt` on family wallets of their group. Other members may change **only** `balance`. Family wallet delete is denied from the client.
    - **Transactions:** author-only update/delete (`userId == auth`). Family members may **get** shared txs. Create still requires `request.resource.data.userId == request.auth.uid`.
    - **Budgets:** creator full update/delete. Family members may update **only** `spent` (SyncWorker increment / reverse). They cannot change `limit` or delete the doc.
 4. **List** — wallets/transactions/budgets allow signed-in list for family pull MVP. Harden later: query-scoped `familyId` + membership (same caveat as Phase 6c — `list` + `resource.data` does not always constrain the queried field).
@@ -174,6 +208,14 @@ service cloud.firestore {
           get(/databases/$(database)/documents/family_groups/$(familyId)).data.memberIds;
     }
 
+    function isFamilyOwner(familyId) {
+      return signedIn()
+        && familyId is string
+        && familyId.size() > 0
+        && get(/databases/$(database)/documents/family_groups/$(familyId)).data.ownerId
+          == request.auth.uid;
+    }
+
     // Profile: /users/{uid}
     match /users/{uid} {
       allow read: if isOwner(uid);
@@ -189,7 +231,15 @@ service cloud.firestore {
     // Wallets: ownership field = ownerId; family members may read/list (Phase 6c)
     match /wallets/{walletId} {
       allow create: if signedIn()
-        && request.resource.data.ownerId == request.auth.uid;
+        && request.resource.data.ownerId == request.auth.uid
+        && (
+          request.resource.data.type != 'family'
+          || (
+            request.resource.data.familyId is string
+            && request.resource.data.familyId.size() > 0
+            && isFamilyMember(request.resource.data.familyId)
+          )
+        );
 
       allow get: if signedIn() && (
         resource == null
@@ -200,10 +250,25 @@ service cloud.firestore {
       // MVP: signed-in list for pull by familyId — harden later
       allow list: if signedIn();
 
-      // Owner full update; family members may only increment/update balance
-      // (required for shared-wallet transaction side-effects in SyncWorker).
+      // Creator: metadata / archivedAt / balance; identity fields stay put.
+      // Family owner: name / archivedAt on family wallets of their group.
+      // Other members: balance only (SyncWorker increment).
       allow update: if signedIn() && (
-        resource.data.ownerId == request.auth.uid
+        (
+          resource.data.ownerId == request.auth.uid
+          && request.resource.data.ownerId == resource.data.ownerId
+          && request.resource.data.type == resource.data.type
+          && request.resource.data.get('familyId', null) == resource.data.get('familyId', null)
+        )
+        || (
+          resource.data.type == 'family'
+          && isFamilyOwner(resource.data.familyId)
+          && request.resource.data.ownerId == resource.data.ownerId
+          && request.resource.data.familyId == resource.data.familyId
+          && request.resource.data.type == resource.data.type
+          && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['name', 'archivedAt'])
+        )
         || (
           isFamilyMember(resource.data.familyId)
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['balance'])
@@ -211,7 +276,8 @@ service cloud.firestore {
       );
 
       allow delete: if signedIn()
-        && resource.data.ownerId == request.auth.uid;
+        && resource.data.ownerId == request.auth.uid
+        && resource.data.type != 'family';
     }
 
     // Transactions: ownership field = userId; family members may read/list (Phase 6c)
@@ -266,6 +332,43 @@ service cloud.firestore {
         && resource.data.userId == request.auth.uid;
     }
 
+    // Categories (Phase 21): owned by a wallet; archive instead of delete.
+    match /categories/{categoryId} {
+      function isPersonalCategory(data) {
+        return data.get('familyId', null) == null
+          && data.userId == request.auth.uid;
+      }
+
+      allow get: if signedIn() && (
+        resource == null
+        || isPersonalCategory(resource.data)
+        || isFamilyMember(resource.data.get('familyId', null))
+      );
+
+      // MVP: signed-in list for pull by familyId / userId — harden later
+      allow list: if signedIn();
+
+      allow create: if signedIn()
+        && request.resource.data.walletId is string
+        && request.resource.data.walletId.size() > 0
+        && (
+          isPersonalCategory(request.resource.data)
+          || isFamilyMember(request.resource.data.get('familyId', null))
+        );
+
+      allow update: if signedIn()
+        && (
+          isPersonalCategory(resource.data)
+          || isFamilyMember(resource.data.get('familyId', null))
+        )
+        && request.resource.data.walletId == resource.data.walletId
+        && request.resource.data.get('familyId', null) == resource.data.get('familyId', null)
+        && request.resource.data.userId == resource.data.userId
+        && request.resource.data.get('defaultKey', null) == resource.data.get('defaultKey', null);
+
+      allow delete: if false;
+    }
+
     // Family groups (Phase 6): create / join / invite
     match /family_groups/{familyId} {
       allow get: if signedIn()
@@ -314,6 +417,8 @@ service cloud.firestore {
 7. Phase 6c: after A syncs a family transaction, B opens Family tab (pull) and sees History from A. Confirm indexes exist if query fails.
 8. Phase 11b: publish these rules, then create composite index `budgets` `familyId` ASC + `month` ASC and wait until **Enabled**. Owner sets a category limit online → doc has `familyId` / `month` / `limit`. Member B opens Family tab → same cap. B cannot change `limit` or delete the owner’s budget; SyncWorker may update `spent` only.
 9. Phase 17e: **Publish** author-only tx write. A syncs a family expense → B sees it in History, tap does **not** open edit. B can edit/delete **B’s** family tx; A pull matches. B cannot update/delete A’s family or personal tx (`PERMISSION_DENIED` if forced).
+10. Phase 20: **Publish** family multi-wallet rules. Member B creates a second family wallet → doc appears with B as `ownerId`. A (group owner) can rename/archive B’s wallet. B cannot rename A’s wallet. Family wallet delete from client is denied.
+11. Phase 21: **Publish** the `/categories` block. A adds a category to a family wallet → B sees it after opening the Family tab; rename and archive propagate the same way. A's personal category is not visible to B.
 
 If sync or membership still fails with `PERMISSION_DENIED`:
 
@@ -328,6 +433,8 @@ If sync or membership still fails with `PERMISSION_DENIED`:
 - For member transaction sync stuck on RETRY: confirm wallet `allow update` includes the family-member `balance`-only clause (side-effect increment on shared wallet).
 - For member **edit/delete of their own** family tx stuck on RETRY: confirm they are the document `userId`, and wallet `balance` / budget `spent` member clauses are **Published**. Member write of someone else’s tx is **denied** (17e).
 - For member expense create/edit/delete stuck on RETRY when incrementing budget: confirm `/budgets` `allow update` includes the family-member `spent`-only clause (mirrors wallet `balance`).
+- For member create family wallet `PERMISSION_DENIED`: confirm create allows `type == 'family'` + `isFamilyMember(familyId)`, and these rules were **Published**.
+- For group owner rename/archive of another member’s wallet failing: confirm `isFamilyOwner` and the `name`/`archivedAt` update clause are **Published**.
 
 ---
 

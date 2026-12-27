@@ -31,6 +31,7 @@ class WalletRepositoryImpl @Inject constructor(
     private val authNetworkDataSource: AuthNetworkDataSource,
     private val syncScheduler: SyncScheduler,
     private val syncRepository: SyncRepository,
+    private val categorySeeder: CategorySeeder,
 ) : WalletRepository {
 
     private val ensureWalletMutex = Mutex()
@@ -48,6 +49,14 @@ class WalletRepositoryImpl @Inject constructor(
     override fun observeWalletById(walletId: String): Flow<Wallet?> =
         local.observeById(walletId).map { entity -> entity?.let(mapper::toDomain) }
 
+    override suspend fun getWalletById(walletId: String): Wallet? {
+        try {
+            return local.getById(walletId)?.let(mapper::toDomain)
+        } catch (e: CancellationException) {
+            throw e
+        }
+    }
+
     override suspend fun getPersonalWallet(): Wallet? {
         try {
             local.getPersonal()?.let { return mapper.toDomain(it) }
@@ -61,6 +70,7 @@ class WalletRepositoryImpl @Inject constructor(
         try {
             val pending = wallet.copy(syncStatus = SyncStatus.PENDING)
             local.upsert(mapper.toEntity(pending))
+            categorySeeder.seed(pending.id)
             syncScheduler.enqueueSync()
         } catch (e: CancellationException) {
             throw e
@@ -114,6 +124,7 @@ class WalletRepositoryImpl @Inject constructor(
                     createdAt = Instant.now(),
                 )
                 local.upsert(mapper.toEntity(wallet))
+                categorySeeder.seed(wallet.id)
                 syncScheduler.enqueueSync()
                 wallet
             }

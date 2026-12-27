@@ -1,32 +1,22 @@
 package com.mascill.keutrack.feature.transaction.presentation.model
 
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.TrendingUp
-import androidx.compose.material.icons.outlined.DirectionsCar
-import androidx.compose.material.icons.outlined.LocalHospital
-import androidx.compose.material.icons.outlined.MoreHoriz
-import androidx.compose.material.icons.outlined.Movie
-import androidx.compose.material.icons.outlined.Payments
-import androidx.compose.material.icons.outlined.Receipt
-import androidx.compose.material.icons.outlined.Restaurant
-import androidx.compose.material.icons.outlined.School
-import androidx.compose.material.icons.outlined.ShoppingCart
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import com.mascill.keutrack.core.designsystem.component.categoryIconVector
+import com.mascill.keutrack.core.designsystem.component.parseCategoryColor
 import com.mascill.keutrack.core.designsystem.format.CurrencyFormat
 import com.mascill.keutrack.core.domain.model.Category
 import com.mascill.keutrack.core.domain.model.CategoryType
+import com.mascill.keutrack.core.domain.model.DefaultCategories
 import com.mascill.keutrack.core.domain.model.Transaction
 import com.mascill.keutrack.core.domain.model.TransactionType
 import com.mascill.keutrack.core.domain.model.Wallet
-import com.mascill.keutrack.core.domain.model.WalletType
 import com.mascill.keutrack.core.domain.usecase.WalletSummary
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
-import androidx.core.graphics.toColorInt
 
 internal object TransactionUiMapper {
 
@@ -50,6 +40,20 @@ internal object TransactionUiMapper {
         return categories.filter { it.type == target || it.type == CategoryType.BOTH }
     }
 
+    /**
+     * Keeps the selection if the wallet has it; after a wallet switch a default category
+     * carries over to the new wallet's copy. Null means "pick a fallback".
+     */
+    fun resolveSelectedCategoryId(
+        categories: List<Category>,
+        selectedCategoryId: String?,
+    ): String? {
+        if (selectedCategoryId == null) return null
+        if (categories.any { it.id == selectedCategoryId }) return selectedCategoryId
+        val key = DefaultCategories.keyOf(selectedCategoryId) ?: return null
+        return categories.firstOrNull { it.defaultKey == key }?.id
+    }
+
     fun toNewEntryCategories(categories: List<Category>): List<NewEntryCategoryUI> =
         categories
             .sortedWith(
@@ -68,9 +72,7 @@ internal object TransactionUiMapper {
 
     /** Identifies the catch-all "Lainnya" category. */
     private fun Category.isOtherCategory(): Boolean =
-        id == OTHER_CATEGORY_ID ||
-            name.equals(LABEL_OTHER_CATEGORY, ignoreCase = true) ||
-            icon == "MoreHoriz"
+        defaultKey == DefaultCategories.OTHER_KEY
 
     fun toWalletOptions(summary: WalletSummary): List<WalletOptionUi> {
         val options = mutableListOf<WalletOptionUi>()
@@ -119,6 +121,7 @@ internal object TransactionUiMapper {
         categoriesById: Map<String, Category>,
         walletsById: Map<String, Wallet>,
         currentUserId: String? = null,
+        archivedFamilyWalletIds: Set<String> = emptySet(),
     ): List<TransactionRowUi> =
         transactions.map { tx ->
             val category = categoriesById[tx.categoryId]
@@ -134,22 +137,37 @@ internal object TransactionUiMapper {
                 amountLabel = CurrencyFormat.formatIdr(tx.amount),
                 isExpense = tx.type == TransactionType.EXPENSE,
                 walletLabel =
-                    when (wallet?.type) {
-                        WalletType.FAMILY -> LABEL_FAMILY
-                        else -> LABEL_PERSONAL
-                    },
-                categoryIcon = iconKeyToCategoryIcon(category?.icon),
+                    walletChipLabel(
+                        walletId = tx.walletId,
+                        wallet = wallet,
+                        archivedFamilyWalletIds = archivedFamilyWalletIds,
+                    ),
+                categoryIconKey = category?.icon ?: "MoreHoriz",
+                categoryColorHex = category?.color ?: "#78909C",
                 syncStatus = tx.syncStatus,
                 canEdit = canEdit,
                 authorLabel = tx.addedByName.takeIf { it.isNotBlank() && !canEdit },
+                authorName = tx.addedByName.trim(),
             )
         }
 
     fun mapWallets(summary: WalletSummary): Map<String, Wallet> {
-        val map = mutableMapOf<String, Wallet>()
-        summary.personalWallet?.let { map[it.id] = it }
-        summary.familyWallets.forEach { map[it.id] = it }
-        return map
+        val personal =
+            summary.personalWallets.ifEmpty {
+                listOfNotNull(summary.personalWallet)
+            }
+        return (personal + summary.familyWallets).associateBy { it.id }
+    }
+
+    private fun walletChipLabel(
+        walletId: String,
+        wallet: Wallet?,
+        archivedFamilyWalletIds: Set<String>,
+    ): String {
+        if (walletId in archivedFamilyWalletIds || wallet?.isArchived == true) {
+            return LABEL_ARCHIVED
+        }
+        return wallet?.name?.trim()?.takeIf { it.isNotEmpty() } ?: LABEL_WALLET_FALLBACK
     }
 
     /**
@@ -190,46 +208,15 @@ internal object TransactionUiMapper {
             familyId = familyId,
         )
 
-    fun iconKeyToCategoryIcon(iconKey: String?): TransactionCategoryIcon =
-        when (iconKey) {
-            "Restaurant" -> TransactionCategoryIcon.Restaurant
-            "DirectionsCar" -> TransactionCategoryIcon.Transport
-            "Receipt" -> TransactionCategoryIcon.Utilities
-            "Payments" -> TransactionCategoryIcon.Payout
-            "School" -> TransactionCategoryIcon.School
-            "Movie" -> TransactionCategoryIcon.Entertainment
-            "LocalHospital" -> TransactionCategoryIcon.Health
-            "ShoppingCart" -> TransactionCategoryIcon.Shopping
-            "TrendingUp" -> TransactionCategoryIcon.Investment
-            else -> TransactionCategoryIcon.Other
-        }
+    fun iconKeyToImageVector(iconKey: String): ImageVector = categoryIconVector(iconKey)
 
-    fun iconKeyToImageVector(iconKey: String): ImageVector =
-        when (iconKey) {
-            "Restaurant" -> Icons.Outlined.Restaurant
-            "DirectionsCar" -> Icons.Outlined.DirectionsCar
-            "Receipt" -> Icons.Outlined.Receipt
-            "Payments" -> Icons.Outlined.Payments
-            "School" -> Icons.Outlined.School
-            "Movie" -> Icons.Outlined.Movie
-            "LocalHospital" -> Icons.Outlined.LocalHospital
-            "ShoppingCart" -> Icons.Outlined.ShoppingCart
-            "TrendingUp" -> Icons.AutoMirrored.Filled.TrendingUp
-            else -> Icons.Outlined.MoreHoriz
-        }
-
-    fun parseHexColor(hex: String): Color =
-        try {
-            val normalized = if (hex.startsWith("#")) hex else "#$hex"
-            Color(normalized.toColorInt())
-        } catch (_: IllegalArgumentException) {
-            Color(0xFF78909C)
-        }
+    fun parseHexColor(hex: String): Color = parseCategoryColor(hex)
 
     private const val LABEL_PERSONAL = "Personal"
     private const val LABEL_FAMILY = "Family"
+    private const val LABEL_ARCHIVED = "Arsip"
+    private const val LABEL_WALLET_FALLBACK = "Dompet"
     private const val LABEL_OTHER_CATEGORY = "Lainnya"
-    private const val OTHER_CATEGORY_ID = "cat_lainnya"
     private const val LABEL_TODAY = "Today"
     private const val LABEL_YESTERDAY = "Yesterday"
 }

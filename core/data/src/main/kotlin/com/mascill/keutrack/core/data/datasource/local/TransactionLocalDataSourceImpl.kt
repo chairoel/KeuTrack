@@ -32,16 +32,23 @@ class TransactionLocalDataSourceImpl @Inject constructor(
         startMs: Long?,
         endMs: Long?,
         limit: Int,
-    ): Flow<List<TransactionEntity>> =
-        transactionDao.observeFiltered(
-            walletId,
-            familyId,
-            type,
-            categoryId,
-            startMs,
-            endMs,
-            limit,
+        userId: String?,
+        categoryIds: List<String>,
+    ): Flow<List<TransactionEntity>> {
+        val ids = mergedCategoryIds(categoryId, categoryIds)
+        return transactionDao.observeFiltered(
+            walletId = walletId,
+            familyId = familyId,
+            type = type,
+            categoryId = null,
+            startMs = startMs,
+            endMs = endMs,
+            limit = limit,
+            userId = userId,
+            categoryIdsEmpty = if (ids.isEmpty()) 1 else 0,
+            categoryIds = ids.ifEmpty { UNUSED_CATEGORY_IDS },
         )
+    }
 
     override fun observeRecent(limit: Int): Flow<List<TransactionEntity>> =
         transactionDao.observeRecent(limit)
@@ -51,13 +58,20 @@ class TransactionLocalDataSourceImpl @Inject constructor(
         familyId: String?,
         startMs: Long?,
         endMs: Long?,
-    ): Flow<List<AmountByTypeRow>> =
-        transactionDao.observeSumsByType(
+        userId: String?,
+        categoryIds: List<String>,
+    ): Flow<List<AmountByTypeRow>> {
+        val ids = mergedCategoryIds(categoryId = null, categoryIds = categoryIds)
+        return transactionDao.observeSumsByType(
             walletId = walletId,
             familyId = familyId,
             startMs = startMs,
             endMs = endMs,
+            userId = userId,
+            categoryIdsEmpty = if (ids.isEmpty()) 1 else 0,
+            categoryIds = ids.ifEmpty { UNUSED_CATEGORY_IDS },
         )
+    }
 
     override suspend fun getById(id: String): TransactionEntity? =
         transactionDao.getById(id)
@@ -97,7 +111,7 @@ class TransactionLocalDataSourceImpl @Inject constructor(
     override suspend fun applyNewTransactionAtomically(
         transaction: TransactionEntity,
         walletDelta: Long,
-        budgetIdToIncrement: String?,
+        budgetIdsToIncrement: List<String>,
         summaryUpsert: CategorySummaryEntity,
     ) {
         db.withTransaction {
@@ -107,9 +121,9 @@ class TransactionLocalDataSourceImpl @Inject constructor(
                 delta = walletDelta,
                 syncStatus = SyncStatus.PENDING.name,
             )
-            if (budgetIdToIncrement != null) {
+            budgetIdsToIncrement.distinct().forEach { budgetId ->
                 budgetDao.applySpentDelta(
-                    budgetId = budgetIdToIncrement,
+                    budgetId = budgetId,
                     delta = transaction.amount,
                     syncStatus = SyncStatus.PENDING.name,
                 )
@@ -123,9 +137,9 @@ class TransactionLocalDataSourceImpl @Inject constructor(
         oldWalletId: String,
         oldWalletDelta: Long,
         newWalletDelta: Long,
-        oldBudgetId: String?,
+        oldBudgetIds: List<String>,
         oldBudgetDelta: Long,
-        newBudgetId: String?,
+        newBudgetIds: List<String>,
         newBudgetDelta: Long,
         summaryUpserts: List<CategorySummaryEntity>,
     ) {
@@ -138,9 +152,9 @@ class TransactionLocalDataSourceImpl @Inject constructor(
                 newWalletDelta = newWalletDelta,
             )
             applyBudgetDeltas(
-                oldBudgetId = oldBudgetId,
+                oldBudgetIds = oldBudgetIds,
                 oldBudgetDelta = oldBudgetDelta,
-                newBudgetId = newBudgetId,
+                newBudgetIds = newBudgetIds,
                 newBudgetDelta = newBudgetDelta,
             )
             summaryUpserts.forEach { categorySummaryDao.upsert(it) }
@@ -151,7 +165,7 @@ class TransactionLocalDataSourceImpl @Inject constructor(
         id: String,
         walletId: String,
         walletDelta: Long,
-        budgetId: String?,
+        budgetIds: List<String>,
         budgetDelta: Long,
         summaryUpsert: CategorySummaryEntity?,
         pendingDelete: PendingTransactionDeleteEntity?,
@@ -161,7 +175,9 @@ class TransactionLocalDataSourceImpl @Inject constructor(
                 pendingDeleteDao.upsert(pendingDelete)
             }
             applyWalletDelta(walletId, walletDelta)
-            applyBudgetDelta(budgetId, budgetDelta)
+            budgetIds.distinct().forEach { budgetId ->
+                applyBudgetDelta(budgetId, budgetDelta)
+            }
             if (summaryUpsert != null) {
                 categorySummaryDao.upsert(summaryUpsert)
             }
@@ -184,16 +200,20 @@ class TransactionLocalDataSourceImpl @Inject constructor(
     }
 
     private suspend fun applyBudgetDeltas(
-        oldBudgetId: String?,
+        oldBudgetIds: List<String>,
         oldBudgetDelta: Long,
-        newBudgetId: String?,
+        newBudgetIds: List<String>,
         newBudgetDelta: Long,
     ) {
-        if (oldBudgetId != null && oldBudgetId == newBudgetId) {
-            applyBudgetDelta(oldBudgetId, oldBudgetDelta + newBudgetDelta)
-        } else {
-            applyBudgetDelta(oldBudgetId, oldBudgetDelta)
-            applyBudgetDelta(newBudgetId, newBudgetDelta)
+        val net = mutableMapOf<String, Long>()
+        oldBudgetIds.distinct().forEach { id ->
+            net[id] = (net[id] ?: 0L) + oldBudgetDelta
+        }
+        newBudgetIds.distinct().forEach { id ->
+            net[id] = (net[id] ?: 0L) + newBudgetDelta
+        }
+        net.forEach { (budgetId, delta) ->
+            applyBudgetDelta(budgetId, delta)
         }
     }
 
@@ -213,5 +233,15 @@ class TransactionLocalDataSourceImpl @Inject constructor(
             delta = delta,
             syncStatus = SyncStatus.PENDING.name,
         )
+    }
+
+    private companion object {
+        val UNUSED_CATEGORY_IDS = listOf("")
+
+        fun mergedCategoryIds(categoryId: String?, categoryIds: List<String>): List<String> {
+            val fromList = categoryIds.map { it.trim() }.filter { it.isNotBlank() }
+            val single = categoryId?.trim()?.takeIf { it.isNotBlank() }
+            return (fromList + listOfNotNull(single)).distinct()
+        }
     }
 }
