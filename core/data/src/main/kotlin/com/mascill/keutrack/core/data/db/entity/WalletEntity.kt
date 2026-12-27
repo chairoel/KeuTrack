@@ -10,6 +10,7 @@ import androidx.room.PrimaryKey
         Index("ownerId"),
         Index("type"),
         Index("syncStatus"),
+        Index("archivedAtEpochMs"),
     ],
 )
 data class WalletEntity(
@@ -24,4 +25,5 @@ data class WalletEntity(
     val color: String?,
     val syncStatus: String,
     val createdAtEpochMs: Long,
+    val archivedAtEpochMs: Long? = null,
 )

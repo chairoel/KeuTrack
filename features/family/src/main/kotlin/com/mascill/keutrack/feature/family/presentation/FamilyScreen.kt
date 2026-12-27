@@ -48,6 +48,7 @@ import com.mascill.keutrack.feature.family.presentation.components.FamilyHistory
 import com.mascill.keutrack.feature.family.presentation.components.FamilyMonthStepper
 import com.mascill.keutrack.feature.family.presentation.components.FamilySavingTogetherCard
 import com.mascill.keutrack.feature.family.presentation.components.FamilySharedBudgetsCard
+import com.mascill.keutrack.feature.family.presentation.components.FamilyWalletsSection
 import com.mascill.keutrack.feature.family.presentation.membership.FamilyMembershipDialog
 import com.mascill.keutrack.feature.family.presentation.membership.FamilyMembershipDialogMode
 import com.mascill.keutrack.feature.family.presentation.model.DefaultFamilyInsightsMockContent
@@ -69,8 +70,6 @@ private const val FAM_BANNER_CTA_PT = 12
 private const val FAM_ERROR_DISMISS = "Tutup"
 private const val FAM_JOIN_BANNER =
     "Belum bergabung dengan keluarga? Buat atau gabung agar insights bersama lebih bermakna."
-private const val FAM_NO_WALLET_BANNER =
-    "Belum ada dompet keluarga. Setelah buat/gabung keluarga, dompet bersama akan dibuat otomatis."
 private const val FAM_INVITE_BANNER_PREFIX = "Kode undangan keluarga: "
 
 /**
@@ -80,6 +79,8 @@ private const val FAM_INVITE_BANNER_PREFIX = "Kode undangan keluarga: "
 fun FamilyRouting(
     onAddTransaction: () -> Unit = {},
     onViewAllTransactions: () -> Unit = {},
+    onWalletClick: (String) -> Unit = {},
+    onAddFamilyWallet: () -> Unit = {},
     viewModel: FamilyViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -105,6 +106,8 @@ fun FamilyRouting(
         onCreateFamily = viewModel::createFamily,
         onJoinFamily = viewModel::joinFamily,
         onDismissMembershipMessage = viewModel::dismissMembershipMessage,
+        onWalletClick = onWalletClick,
+        onAddFamilyWallet = onAddFamilyWallet,
     )
 }
 
@@ -130,6 +133,8 @@ fun FamilyScreen(
     onJoinFamily: (String) -> Unit = {},
     onDismissError: () -> Unit = {},
     onDismissMembershipMessage: () -> Unit = {},
+    onWalletClick: (String) -> Unit = {},
+    onAddFamilyWallet: () -> Unit = {},
 ) {
     val pageBg = KeuTrackTheme.contentColors.pageColor
     val semantic = KeuTrackTheme.semanticColors
@@ -226,9 +231,13 @@ fun FamilyScreen(
                             }
                         }
 
-                        if (!uiState.hasFamilyWallet) {
+                        if (!uiState.showJoinBanner) {
                             item {
-                                FamilyInfoBanner(message = FAM_NO_WALLET_BANNER)
+                                FamilyWalletsSection(
+                                    wallets = uiState.familyWallets,
+                                    onWalletClick = onWalletClick,
+                                    onAddWalletClick = onAddFamilyWallet,
+                                )
                             }
                         }
 

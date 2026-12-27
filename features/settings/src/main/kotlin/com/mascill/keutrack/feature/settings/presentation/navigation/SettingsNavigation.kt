@@ -13,10 +13,12 @@ object SettingsRoute
  */
 fun NavGraphBuilder.settingsGraph(
     onSignOutSuccess: () -> Unit,
+    onWalletClick: (String) -> Unit = {},
 ) {
     composable<SettingsRoute> {
         SettingsRouting(
             onSignOutSuccess = onSignOutSuccess,
+            onWalletClick = onWalletClick,
         )
     }
 }

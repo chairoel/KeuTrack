@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import com.mascill.keutrack.core.designsystem.component.KeuTrackCard
 import com.mascill.keutrack.core.designsystem.theme.KeuTrackTheme
+import com.mascill.keutrack.feature.dashboard.presentation.model.DashboardFamilyWalletRowUi
 
 private const val WALLET_FAMILY_CARD_CONTENT_PAD = 20
 private const val WALLET_PERSONAL_PH = 20
@@ -79,6 +80,8 @@ private const val WALLET_HISTORY_CHIP_PERSONAL_BG_ALPHA = 0.2f
 private const val WALLET_HISTORY_CHIP_FAMILY_BG_ALPHA = 0.12f
 private const val WALLET_MASKED_AMOUNT = "Rp •••••••"
 private const val WALLET_HISTORY_LABEL = "History"
+private const val WALLET_EXPAND_OPEN = "Buka"
+private const val WALLET_EXPAND_CLOSE = "Tutup"
 private const val WALLET_CD_HIDE_BALANCE = "Hide balance"
 private const val WALLET_CD_SHOW_BALANCE = "Show balance"
 
@@ -101,6 +104,7 @@ fun WalletSummaryCard(
     isLoading: Boolean = false,
     onToggleBalanceVisibility: () -> Unit = {},
     onHistoryClick: () -> Unit = {},
+    trailingBalanceAction: (@Composable () -> Unit)? = null,
     footer: @Composable ColumnScope.() -> Unit,
 ) {
     when (kind) {
@@ -114,6 +118,7 @@ fun WalletSummaryCard(
                     isLoading = isLoading,
                     onToggleBalanceVisibility = onToggleBalanceVisibility,
                     onHistoryClick = onHistoryClick,
+                    trailingBalanceAction = trailingBalanceAction,
                     footer = footer,
                 )
             }
@@ -133,6 +138,7 @@ fun WalletSummaryCard(
                         isLoading = isLoading,
                         onToggleBalanceVisibility = onToggleBalanceVisibility,
                         onHistoryClick = onHistoryClick,
+                        trailingBalanceAction = trailingBalanceAction,
                         footer = footer,
                     )
                 }
@@ -175,6 +181,7 @@ private fun ColumnScope.WalletSummaryCardBody(
     isLoading: Boolean,
     onToggleBalanceVisibility: () -> Unit,
     onHistoryClick: () -> Unit,
+    trailingBalanceAction: (@Composable () -> Unit)?,
     footer: @Composable ColumnScope.() -> Unit,
 ) {
     val semantic = KeuTrackTheme.semanticColors
@@ -276,6 +283,7 @@ private fun ColumnScope.WalletSummaryCardBody(
                 color = amountColor,
             )
         }
+        trailingBalanceAction?.invoke()
     }
 
     footer()
@@ -478,6 +486,72 @@ fun WalletSummaryFamilySharedFooter(
             style = typography.bodyRegular12,
             color = textColors.body,
         )
+    }
+}
+
+@Composable
+fun WalletSummaryFamilyExpandAction(
+    expanded: Boolean,
+    onClick: () -> Unit,
+) {
+    val typography = KeuTrackTheme.typography
+    val semantic = KeuTrackTheme.semanticColors
+    val interactionSource = remember { MutableInteractionSource() }
+    Text(
+        text = if (expanded) WALLET_EXPAND_CLOSE else WALLET_EXPAND_OPEN,
+        style = typography.bodyBold12,
+        color = semantic.primary,
+        modifier =
+            Modifier
+                .clickable(
+                    interactionSource = interactionSource,
+                    indication = ripple(bounded = true),
+                    onClick = onClick,
+                )
+                .padding(start = 8.dp, top = 4.dp, bottom = 4.dp),
+    )
+}
+
+@Composable
+fun WalletSummaryFamilyWalletList(
+    wallets: List<DashboardFamilyWalletRowUi>,
+    isBalanceVisible: Boolean,
+    onWalletClick: (String) -> Unit,
+) {
+    val typography = KeuTrackTheme.typography
+    val textColors = KeuTrackTheme.textColors
+    Column(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .padding(top = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        wallets.forEach { wallet ->
+            Row(
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .clickable { onWalletClick(wallet.id) }
+                        .padding(vertical = 6.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = wallet.name,
+                    style = typography.bodyBold14,
+                    color = textColors.title,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                Text(
+                    text = if (isBalanceVisible) wallet.balanceLabel else WALLET_MASKED_AMOUNT,
+                    style = typography.bodyRegular14,
+                    color = textColors.body,
+                )
+            }
+        }
     }
 }
 

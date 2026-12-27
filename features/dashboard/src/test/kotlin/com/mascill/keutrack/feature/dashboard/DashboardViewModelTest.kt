@@ -9,9 +9,7 @@ import com.mascill.keutrack.core.domain.repository.FamilyRepository
 import com.mascill.keutrack.core.domain.repository.UserRepository
 import com.mascill.keutrack.core.domain.model.PeriodPreferences
 import com.mascill.keutrack.core.domain.model.PeriodTotals
-import com.mascill.keutrack.core.domain.usecase.GetCategoriesUseCase
 import com.mascill.keutrack.core.domain.usecase.GetPeriodTotalsUseCase
-import com.mascill.keutrack.core.domain.usecase.GetTransactionsUseCase
 import com.mascill.keutrack.core.domain.usecase.ObservePeriodPreferencesUseCase
 import com.mascill.keutrack.core.domain.model.WalletType
 import com.mascill.keutrack.core.domain.model.WalletUiPreferences
@@ -50,9 +48,7 @@ class DashboardViewModelTest {
     private val userRepo = mockk<UserRepository>()
     private val familyRepo = mockk<FamilyRepository>()
     private val getWalletSummary = mockk<GetWalletSummaryUseCase>()
-    private val getTransactions = mockk<GetTransactionsUseCase>()
     private val getPeriodTotals = mockk<GetPeriodTotalsUseCase>()
-    private val getCategories = mockk<GetCategoriesUseCase>()
     private val observeWalletUiPreferences = mockk<ObserveWalletUiPreferencesUseCase>()
     private val observePeriodPreferences = mockk<ObservePeriodPreferencesUseCase>()
     private val setWalletBalanceVisibility = mockk<SetWalletBalanceVisibilityUseCase>()
@@ -80,9 +76,28 @@ class DashboardViewModelTest {
             assertThat(content.userFirstName).isEqualTo("Irul")
             assertThat(content.personalBalance).isEqualTo(50_000L)
             assertThat(content.familyBalance).isEqualTo(0L)
+            assertThat(content.isFamilyWalletsExpanded).isFalse()
             cancelAndIgnoreRemainingEvents()
         }
     }
+
+    @Test
+    fun `toggle family wallets expanded flips state`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            stubHappyPath()
+            val vm = createViewModel()
+            vm.uiState.test {
+                assertThat(awaitItem().isLoading).isTrue()
+                advanceUntilIdle()
+                assertThat(awaitUntil { !it.isLoading }.isFamilyWalletsExpanded).isFalse()
+
+                vm.onToggleFamilyWalletsExpanded()
+                advanceUntilIdle()
+                assertThat(awaitUntil { it.isFamilyWalletsExpanded }.isFamilyWalletsExpanded)
+                    .isTrue()
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
 
     @Test
     fun `toggle personal balance visibility persists hidden state`() =
@@ -302,9 +317,7 @@ class DashboardViewModelTest {
                 totalFamilyBalance = 0L,
             ),
         )
-        every { getTransactions(any()) } returns flowOf(emptyList())
         every { getPeriodTotals(any()) } returns flowOf(PeriodTotals())
-        every { getCategories() } returns flowOf(emptyList())
         every { observeWalletUiPreferences() } returns flowOf(WalletUiPreferences())
         every { observePeriodPreferences() } returns flowOf(PeriodPreferences())
         coEvery { syncPersonalData() } returns Result.success(Unit)
@@ -316,9 +329,7 @@ class DashboardViewModelTest {
         userRepository = userRepo,
         familyRepository = familyRepo,
         getWalletSummary = getWalletSummary,
-        getTransactions = getTransactions,
         getPeriodTotals = getPeriodTotals,
-        getCategories = getCategories,
         observeWalletUiPreferences = observeWalletUiPreferences,
         observePeriodPreferences = observePeriodPreferences,
         setWalletBalanceVisibility = setWalletBalanceVisibility,

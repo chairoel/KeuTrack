@@ -86,6 +86,7 @@ private const val MSG_SHARE_FAMILY_CODE_PREFIX = "Bagikan kode"
 fun SettingsRouting(
     viewModel: SettingsViewModel = hiltViewModel(),
     onSignOutSuccess: () -> Unit = {},
+    onWalletClick: (String) -> Unit = {},
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -157,6 +158,7 @@ fun SettingsRouting(
             onSheetsSyncChange = { viewModel.onSheetsComingSoon() },
             onExportSheets = viewModel::onSheetsComingSoon,
             onPeriodCycleClick = { showPeriodSheet = true },
+            onWalletClick = onWalletClick,
         )
     }
 
@@ -232,6 +234,7 @@ fun SettingsScreen(
     onSheetsSyncChange: (Boolean) -> Unit = {},
     onExportSheets: () -> Unit = {},
     onPeriodCycleClick: () -> Unit = {},
+    onWalletClick: (String) -> Unit = {},
 ) {
     val isLoading = uiState.signOutState is SignOutState.Loading
     val errorMessage =
@@ -351,7 +354,15 @@ fun SettingsScreen(
                     items = uiState.connectedWallets,
                     key = { it.id },
                 ) { wallet ->
-                    SettingsConnectedWalletCard(wallet = wallet)
+                    SettingsConnectedWalletCard(
+                        wallet = wallet,
+                        onClick =
+                            if (wallet.subtitle == "Family") {
+                                { onWalletClick(wallet.id) }
+                            } else {
+                                null
+                            },
+                    )
                 }
             }
 

@@ -53,12 +53,17 @@ internal object FamilyUiMapper {
             selectedMonthTxs.filter {
                 selectedPeriod.contains(it.date.atZone(ZoneId.systemDefault()).toLocalDate())
             }
+        val insightTxs =
+            currentMonthTxs.filter { tx ->
+                tx.walletId !in walletSummary.archivedFamilyWalletIds
+            }
         val priorPeriod = selectedPeriod.minusPeriods(1)
         val priorTxs =
             priorMonthTxs.filter {
-                priorPeriod.contains(it.date.atZone(ZoneId.systemDefault()).toLocalDate())
+                priorPeriod.contains(it.date.atZone(ZoneId.systemDefault()).toLocalDate()) &&
+                    it.walletId !in walletSummary.archivedFamilyWalletIds
             }
-        val currentExpense = currentMonthTxs.expenseTotal()
+        val currentExpense = insightTxs.expenseTotal()
         val priorExpense = priorTxs.expenseTotal()
         val insight = savingTogetherInsight(currentExpense, priorExpense)
         val monthLabel = PeriodLabels.format(selectedPeriod, cycleStartDay)
@@ -76,7 +81,7 @@ internal object FamilyUiMapper {
             monthlyTotalExpense = currentExpense,
             spendSegments =
                 toSpendSegmentsFromTransactions(
-                    transactions = currentMonthTxs,
+                    transactions = insightTxs,
                     memberNamesByUserId = familyGroup?.memberNames.orEmpty(),
                 ),
             budgetRows =
@@ -86,7 +91,7 @@ internal object FamilyUiMapper {
                             budgets = budgets,
                             familyId = user?.familyId,
                         ),
-                    transactions = currentMonthTxs,
+                    transactions = insightTxs,
                     categoriesById = categoriesById,
                 ),
             historyRows =
@@ -112,20 +117,29 @@ internal object FamilyUiMapper {
                     currentPeriod.minusPeriods(MONTH_LOOK_BACK_LIMIT).start,
                 ),
             expenseCategories = toExpenseCategoryOptions(categoriesById),
+            familyWallets = toFamilyWalletRows(walletSummary.familyWallets),
         )
     }
 
     fun resolveFamilyWallet(user: User?, walletSummary: WalletSummary): Wallet? {
         val familyId = user?.familyId
-        if (!familyId.isNullOrBlank()) {
-            // Prefer oldest match (canonical owner wallet) if orphans remain locally.
-            walletSummary.familyWallets
-                .filter { it.familyId == familyId }
-                .minByOrNull { it.createdAt }
-                ?.let { return it }
-        }
-        return walletSummary.familyWallets.minByOrNull { it.createdAt }
+        val active =
+            if (!familyId.isNullOrBlank()) {
+                walletSummary.familyWallets.filter { it.familyId == familyId }
+            } else {
+                walletSummary.familyWallets
+            }
+        return active.minByOrNull { it.createdAt }
     }
+
+    fun toFamilyWalletRows(wallets: List<Wallet>): List<FamilyWalletRowUi> =
+        wallets.map { wallet ->
+            FamilyWalletRowUi(
+                id = wallet.id,
+                name = wallet.name,
+                balanceLabel = CurrencyFormat.formatIdr(wallet.balance),
+            )
+        }
 
     /** Donut legend: monthly family expense grouped by member, not category. */
     fun toSpendSegmentsFromTransactions(

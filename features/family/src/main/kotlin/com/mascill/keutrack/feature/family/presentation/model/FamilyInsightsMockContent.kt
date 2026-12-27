@@ -204,6 +204,15 @@ fun FamilyInsightsMockContent.toPreviewUiState(): FamilyUIState =
         insightCtaLabel = insightCtaLabel,
         showInsightCard = insightBody.isNotBlank(),
         canEditBudgets = hasFamilyWallet,
+        familyWallets =
+            if (hasFamilyWallet) {
+                listOf(
+                    FamilyWalletRowUi("preview-family-wallet", "Rumah", "Rp 2.100.000"),
+                    FamilyWalletRowUi("preview-family-wallet-2", "Anak", "Rp 1.080.000"),
+                )
+            } else {
+                emptyList()
+            },
         budgetMonthLabel = "Agustus 2026",
         selectedMonthLabel = "Agustus 2026",
         canSelectNextMonth = false,

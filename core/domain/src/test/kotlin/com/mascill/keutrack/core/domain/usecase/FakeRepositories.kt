@@ -16,6 +16,7 @@ internal class FakeFamilyRepository : FamilyRepository {
     val createCalls = mutableListOf<Pair<String, String>>()
     var joinResult: Result<FamilyGroup> = Result.failure(IllegalStateException("unstubbed"))
     var lastJoin: Pair<String, String>? = null
+    var familyById: FamilyGroup? = null
 
     override fun observeCurrentFamily(): Flow<FamilyGroup?> = flowOf(null)
 
@@ -29,7 +30,8 @@ internal class FakeFamilyRepository : FamilyRepository {
         return joinResult
     }
 
-    override suspend fun getFamilyById(familyId: String): FamilyGroup? = null
+    override suspend fun getFamilyById(familyId: String): FamilyGroup? =
+        familyById?.takeIf { it.id == familyId }
 
     override suspend fun removeMember(familyId: String, userId: String): Result<Unit> =
         Result.success(Unit)
@@ -68,15 +70,28 @@ internal class FakeWalletRepository : WalletRepository {
     override fun observeWalletsByType(type: WalletType): Flow<List<Wallet>> =
         flowOf(if (type == WalletType.FAMILY) familyWallets else emptyList())
 
-    override fun observeWalletById(walletId: String): Flow<Wallet?> = flowOf(null)
+    val walletsById = mutableMapOf<String, Wallet>()
+    val updated = mutableListOf<Wallet>()
+
+    override fun observeWalletById(walletId: String): Flow<Wallet?> =
+        flowOf(walletsById[walletId])
+
+    override suspend fun getWalletById(walletId: String): Wallet? = walletsById[walletId]
 
     override suspend fun getPersonalWallet(): Wallet? = null
 
     override suspend fun createWallet(wallet: Wallet) {
         created += wallet
+        walletsById[wallet.id] = wallet
+        if (wallet.type == WalletType.FAMILY) {
+            familyWallets = familyWallets + wallet
+        }
     }
 
-    override suspend fun updateWallet(wallet: Wallet) = Unit
+    override suspend fun updateWallet(wallet: Wallet) {
+        updated += wallet
+        walletsById[wallet.id] = wallet
+    }
 
     override suspend fun deleteWallet(walletId: String) = Unit
 }

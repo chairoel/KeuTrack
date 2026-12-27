@@ -37,6 +37,7 @@ private const val SETTINGS_WALLET_DESC_PT = 2
 fun SettingsConnectedWalletCard(
     wallet: ConnectedWalletUi,
     modifier: Modifier = Modifier,
+    onClick: (() -> Unit)? = null,
 ) {
     val semantic = KeuTrackTheme.semanticColors
     val typography = KeuTrackTheme.typography
@@ -45,6 +46,7 @@ fun SettingsConnectedWalletCard(
     KeuTrackCard(
         modifier = modifier.fillMaxWidth(),
         contentPadding = PaddingValues(0.dp),
+        onClick = onClick,
     ) {
         Row(
             modifier = Modifier

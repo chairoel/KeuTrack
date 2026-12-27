@@ -24,3 +24,12 @@ val migration1To2 = object : Migration(1, 2) {
         )
     }
 }
+
+val migration2To3 = object : Migration(2, 3) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE wallets ADD COLUMN archivedAtEpochMs INTEGER")
+        db.execSQL(
+            "CREATE INDEX IF NOT EXISTS index_wallets_archivedAtEpochMs ON wallets (archivedAtEpochMs)",
+        )
+    }
+}

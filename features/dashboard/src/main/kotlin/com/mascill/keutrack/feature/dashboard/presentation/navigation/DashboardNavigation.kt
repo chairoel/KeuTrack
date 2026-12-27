@@ -1,12 +1,32 @@
 package com.mascill.keutrack.feature.dashboard.presentation.navigation
 
+import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
+import androidx.navigation.NavOptions
 import androidx.navigation.compose.composable
+import androidx.navigation.compose.dialog
 import com.mascill.keutrack.feature.dashboard.presentation.DashboardRouting
+import com.mascill.keutrack.feature.dashboard.presentation.wallet.CreateFamilyWalletRouting
+import com.mascill.keutrack.feature.dashboard.presentation.wallet.WalletDetailRouting
 import kotlinx.serialization.Serializable
 
 @Serializable
 object DashboardRoute
+
+@Serializable
+data class WalletDetailRoute(val walletId: String)
+
+@Serializable
+object CreateFamilyWalletRoute
+
+fun NavController.navigateToWalletDetail(
+    walletId: String,
+    navOptions: NavOptions? = null,
+) = navigate(route = WalletDetailRoute(walletId = walletId), navOptions = navOptions)
+
+fun NavController.navigateToCreateFamilyWallet(
+    navOptions: NavOptions? = null,
+) = navigate(route = CreateFamilyWalletRoute, navOptions = navOptions)
 
 /**
  * Dashboard tab navigation graph extension.
@@ -18,6 +38,7 @@ fun NavGraphBuilder.dashboardGraph(
     onViewAllTransactions: () -> Unit = {},
     onViewAllPersonalHistory: () -> Unit = {},
     onViewAllFamilyHistory: () -> Unit = {},
+    onWalletClick: (String) -> Unit = {},
 ) {
     composable<DashboardRoute> {
         DashboardRouting(
@@ -26,6 +47,18 @@ fun NavGraphBuilder.dashboardGraph(
             onViewAllTransactions = onViewAllTransactions,
             onViewAllPersonalHistory = onViewAllPersonalHistory,
             onViewAllFamilyHistory = onViewAllFamilyHistory,
+            onWalletClick = onWalletClick,
         )
+    }
+}
+
+fun NavGraphBuilder.walletGraph(
+    onBack: () -> Unit,
+) {
+    composable<WalletDetailRoute> {
+        WalletDetailRouting(onBack = onBack)
+    }
+    dialog<CreateFamilyWalletRoute> {
+        CreateFamilyWalletRouting(onBack = onBack)
     }
 }

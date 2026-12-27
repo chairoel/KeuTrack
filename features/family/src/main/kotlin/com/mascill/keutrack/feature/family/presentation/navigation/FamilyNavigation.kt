@@ -15,11 +15,15 @@ object FamilyRoute
 fun NavGraphBuilder.familyGraph(
     onAddTransaction: () -> Unit = {},
     onViewAllTransactions: () -> Unit = {},
+    onWalletClick: (String) -> Unit = {},
+    onAddFamilyWallet: () -> Unit = {},
 ) {
     composable<FamilyRoute> {
         FamilyRouting(
             onAddTransaction = onAddTransaction,
             onViewAllTransactions = onViewAllTransactions,
+            onWalletClick = onWalletClick,
+            onAddFamilyWallet = onAddFamilyWallet,
         )
     }
 }

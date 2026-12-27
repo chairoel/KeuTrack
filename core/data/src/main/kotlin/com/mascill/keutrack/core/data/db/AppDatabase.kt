@@ -25,7 +25,7 @@ import com.mascill.keutrack.core.data.db.entity.WalletEntity
         CategorySummaryEntity::class,
         PendingTransactionDeleteEntity::class,
     ],
-    version = 2,
+    version = 3,
     exportSchema = false,
 )
 @TypeConverters(Converters::class)
