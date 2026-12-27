@@ -4,6 +4,8 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.mascill.keutrack.core.common.utils.CommonDispatcher
+import com.mascill.keutrack.core.domain.model.CategoryColors
+import com.mascill.keutrack.core.domain.model.CategoryIcons
 import com.mascill.keutrack.core.domain.model.CategoryType
 import com.mascill.keutrack.core.domain.repository.UserRepository
 import com.mascill.keutrack.core.domain.repository.WalletRepository
@@ -79,6 +81,8 @@ class ManageCategoriesViewModel @Inject constructor(
                 categoryId = category.id,
                 name = category.name,
                 type = category.type,
+                icon = CategoryIcons.normalize(category.iconKey),
+                color = CategoryColors.normalize(category.colorHex),
                 canArchive = category.canArchive,
             )
     }
@@ -89,6 +93,14 @@ class ManageCategoriesViewModel @Inject constructor(
 
     fun onTypeChanged(type: CategoryType) {
         editor.update { if (it?.isNew == true) it.copy(type = type) else it }
+    }
+
+    fun onIconChanged(icon: String) {
+        editor.update { it?.copy(icon = CategoryIcons.normalize(icon), errorMessage = null) }
+    }
+
+    fun onColorChanged(color: String) {
+        editor.update { it?.copy(color = CategoryColors.normalize(color), errorMessage = null) }
     }
 
     fun onDismissEditor() {
@@ -108,9 +120,9 @@ class ManageCategoriesViewModel @Inject constructor(
         submit { current ->
             val id = current.categoryId
             if (id == null) {
-                createCategory(walletId, current.name, current.type)
+                createCategory(walletId, current.name, current.type, current.icon, current.color)
             } else {
-                renameCategory(id, current.name)
+                renameCategory(id, current.name, current.icon, current.color)
             }
         }
     }

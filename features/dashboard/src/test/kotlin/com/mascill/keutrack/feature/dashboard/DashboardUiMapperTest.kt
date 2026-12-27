@@ -67,6 +67,7 @@ class DashboardUiMapperTest {
         assertThat(rows.first().amountLabel).isEqualTo("Rp 12.500")
         assertThat(rows.first().isExpense).isTrue()
         assertThat(rows.first().walletLabel).isEqualTo("Family")
+        assertThat(rows.first().categoryColorHex).isEqualTo("#FF7043")
     }
 
     @Test

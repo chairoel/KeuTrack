@@ -212,7 +212,7 @@ internal object FamilyUiMapper {
                     spent = spent,
                     limit = limit,
                     monthlyTotal = monthlyTotal,
-                    barColorHex = template?.color ?: category?.color ?: DEFAULT_BUDGET_BAR_COLOR,
+                    barColorHex = sharedBudgetColor(categoryId, categoriesById),
                 )
             }
             .sortedByDescending { it.progress }
@@ -232,6 +232,36 @@ internal object FamilyUiMapper {
 
     fun formatBudgetMonth(month: YearMonth): String =
         month.format(BUDGET_MONTH_FORMATTER)
+
+    /**
+     * Shared Budgets is one row across family wallets. Use the stored color when every
+     * active family wallet agrees; otherwise keep the catalog color.
+     */
+    private fun sharedBudgetColor(
+        categoryId: String,
+        categoriesById: Map<String, Category>,
+    ): String {
+        val template = DefaultCategories.template(categoryId)
+        val storedColors =
+            categoriesById.values
+                .filter { category ->
+                    !category.isArchived &&
+                        !category.familyId.isNullOrBlank() &&
+                        matchesBudgetCategory(category, categoryId)
+                }
+                .map { it.color }
+                .filter { it.isNotBlank() }
+                .distinct()
+        return when (storedColors.size) {
+            1 -> storedColors.single()
+            else -> template?.color ?: categoriesById[categoryId]?.color ?: DEFAULT_BUDGET_BAR_COLOR
+        }
+    }
+
+    private fun matchesBudgetCategory(category: Category, categoryId: String): Boolean =
+        category.id == categoryId ||
+            category.defaultKey == categoryId ||
+            DefaultCategories.keyOf(category.id) == categoryId
 
     /** Family targets exist for default categories only, never a wallet's custom ones. */
     private fun toExpenseCategoryOptions(): List<FamilyBudgetCategoryOption> =

@@ -470,6 +470,48 @@ class FamilyUiMapperTest {
     }
 
     @Test
+    fun `shared budget uses the stored color when family wallets agree`() {
+        val rows =
+            FamilyUiMapper.toBudgetRows(
+                budgets = emptyList(),
+                categoriesById =
+                    mapOf(
+                        "w-a_cat_makanan" to
+                            familyDefault("w-a_cat_makanan", "w-a", color = "#42A5F5"),
+                        "w-b_cat_makanan" to
+                            familyDefault("w-b_cat_makanan", "w-b", color = "#42A5F5"),
+                    ),
+                transactions =
+                    listOf(
+                        expense("u-siti", "Siti", 100_000L, categoryId = "w-a_cat_makanan"),
+                    ),
+            )
+
+        assertThat(rows.single().barColorHex).isEqualTo("#42A5F5")
+    }
+
+    @Test
+    fun `shared budget keeps the catalog color when family wallets disagree`() {
+        val rows =
+            FamilyUiMapper.toBudgetRows(
+                budgets = emptyList(),
+                categoriesById =
+                    mapOf(
+                        "w-a_cat_makanan" to
+                            familyDefault("w-a_cat_makanan", "w-a", color = "#42A5F5"),
+                        "w-b_cat_makanan" to
+                            familyDefault("w-b_cat_makanan", "w-b", color = "#FF7043"),
+                    ),
+                transactions =
+                    listOf(
+                        expense("u-siti", "Siti", 100_000L, categoryId = "w-a_cat_makanan"),
+                    ),
+            )
+
+        assertThat(rows.single().barColorHex).isEqualTo("#FF7043")
+    }
+
+    @Test
     fun `toUiState hides canEditBudgets for member`() {
         val state =
             FamilyUiMapper.toUiState(
@@ -631,5 +673,22 @@ class FamilyUiMapperTest {
             icon = "Restaurant",
             color = color,
             type = CategoryType.EXPENSE,
+        )
+
+    private fun familyDefault(
+        id: String,
+        walletId: String,
+        color: String,
+    ): Category =
+        Category(
+            id = id,
+            walletId = walletId,
+            familyId = "fam-1",
+            name = "Makanan",
+            icon = "Restaurant",
+            color = color,
+            type = CategoryType.EXPENSE,
+            isDefault = true,
+            defaultKey = "cat_makanan",
         )
 }

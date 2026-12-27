@@ -48,7 +48,6 @@ import com.mascill.keutrack.feature.transaction.presentation.model.HistoryCatego
 import com.mascill.keutrack.feature.transaction.presentation.model.HistoryPeriodPreset
 import com.mascill.keutrack.feature.transaction.presentation.model.HistoryScope
 import com.mascill.keutrack.feature.transaction.presentation.model.HistoryUIState
-import com.mascill.keutrack.feature.transaction.presentation.model.TransactionCategoryIcon
 import com.mascill.keutrack.feature.transaction.presentation.model.TransactionRowUi
 import java.time.LocalDate
 
@@ -549,7 +548,8 @@ internal fun previewHistoryItems(): List<TransactionRowUi> =
             amountLabel = "IDR 125.000",
             isExpense = true,
             walletLabel = "Dompet Utama",
-            categoryIcon = TransactionCategoryIcon.Restaurant,
+            categoryIconKey = "Restaurant",
+            categoryColorHex = "#FF7043",
             syncStatus = SyncStatus.PENDING,
             authorName = "Sari",
         ),
@@ -561,7 +561,8 @@ internal fun previewHistoryItems(): List<TransactionRowUi> =
             amountLabel = "IDR 5.500.000",
             isExpense = false,
             walletLabel = "Dompet Utama",
-            categoryIcon = TransactionCategoryIcon.Payout,
+            categoryIconKey = "Payments",
+            categoryColorHex = "#66BB6A",
             authorName = "Sari",
         ),
         TransactionRowUi(
@@ -572,7 +573,8 @@ internal fun previewHistoryItems(): List<TransactionRowUi> =
             amountLabel = "IDR 80.000",
             isExpense = true,
             walletLabel = "Liburan",
-            categoryIcon = TransactionCategoryIcon.Shopping,
+            categoryIconKey = "ShoppingCart",
+            categoryColorHex = "#FFA726",
             canEdit = false,
             authorLabel = "Budi",
             authorName = "Budi",

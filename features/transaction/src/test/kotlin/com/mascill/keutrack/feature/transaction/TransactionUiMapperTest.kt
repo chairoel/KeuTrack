@@ -1,6 +1,8 @@
 package com.mascill.keutrack.feature.transaction
 
 import com.google.common.truth.Truth.assertThat
+import com.mascill.keutrack.core.domain.model.Category
+import com.mascill.keutrack.core.domain.model.CategoryType
 import com.mascill.keutrack.core.domain.model.Transaction
 import com.mascill.keutrack.core.domain.model.TransactionType
 import com.mascill.keutrack.core.domain.model.Wallet
@@ -75,6 +77,28 @@ class TransactionUiMapperTest {
 
         assertThat(rows.single().authorName).isEqualTo("Irul")
         assertThat(rows.single().authorLabel).isNull()
+    }
+
+    @Test
+    fun `transaction row uses the stored category color`() {
+        val category =
+            Category(
+                id = "c",
+                walletId = "w-p",
+                name = "Makanan",
+                icon = "Restaurant",
+                color = "#FF7043",
+                type = CategoryType.EXPENSE,
+            )
+        val rows =
+            TransactionUiMapper.toTransactionRows(
+                transactions = listOf(tx(walletId = "w-p")),
+                categoriesById = mapOf(category.id to category),
+                walletsById = emptyMap(),
+            )
+
+        assertThat(rows.single().categoryColorHex).isEqualTo("#FF7043")
+        assertThat(rows.single().categoryIconKey).isEqualTo("Restaurant")
     }
 
     @Test

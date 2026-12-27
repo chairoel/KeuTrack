@@ -44,6 +44,7 @@ class WalletBudgetUiMapperTest {
         assertThat(rows.first().tone).isEqualTo(WalletBudgetBarTone.Success)
         assertThat(rows.first().hasLimit).isTrue()
         assertThat(rows.first().muted).isFalse()
+        assertThat(rows.first().barColorHex).isEqualTo("#FF7043")
     }
 
     @Test

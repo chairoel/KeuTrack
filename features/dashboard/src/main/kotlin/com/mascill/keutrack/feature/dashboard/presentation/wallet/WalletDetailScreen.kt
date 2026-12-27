@@ -43,15 +43,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.core.graphics.toColorInt
 import com.mascill.keutrack.core.designsystem.component.KeuTrackButton
 import com.mascill.keutrack.core.designsystem.component.KeuTrackCard
 import com.mascill.keutrack.core.designsystem.component.KeuTrackProgressBar
 import com.mascill.keutrack.core.designsystem.component.KeuTrackTopBar
+import com.mascill.keutrack.core.designsystem.component.parseCategoryColor
 import com.mascill.keutrack.core.designsystem.component.snackbar.KeuTrackInlineSnackbar
 import com.mascill.keutrack.core.designsystem.model.KeuTrackButtonStyle
 import com.mascill.keutrack.core.designsystem.theme.KeuTrackTheme
@@ -81,7 +80,6 @@ private const val DETAIL_BUDGET_ROW_SPACING = 24
 private const val DETAIL_BUDGET_ROW_INNER = 8
 private const val DETAIL_BUDGET_FOOTNOTE_PT = 4
 private const val DETAIL_BUDGET_MUTED_ALPHA = 0.8f
-private const val DETAIL_BUDGET_DEFAULT_BAR_COLOR = "#78909C"
 private const val DETAIL_MENU_ICON = 20
 private const val DETAIL_MENU_ICON_GAP = 12
 
@@ -432,7 +430,7 @@ private fun WalletBudgetRow(
             progress = row.progress,
             isOverLimit = row.hasLimit && row.tone == WalletBudgetBarTone.Error && row.progress >= 1f,
             tone = row.tone.toProgressTone(),
-            fillColor = if (row.hasLimit) null else parseBudgetColor(row.barColorHex),
+            fillColor = if (row.hasLimit) null else parseCategoryColor(row.barColorHex),
         )
         row.footnote?.let { note ->
             Text(
@@ -444,14 +442,6 @@ private fun WalletBudgetRow(
         }
     }
 }
-
-private fun parseBudgetColor(hex: String): Color =
-    try {
-        val normalized = if (hex.startsWith("#")) hex else "#$hex"
-        Color(normalized.toColorInt())
-    } catch (_: IllegalArgumentException) {
-        Color(DETAIL_BUDGET_DEFAULT_BAR_COLOR.toColorInt())
-    }
 
 @Preview(showBackground = true, name = "Wallet detail")
 @Composable

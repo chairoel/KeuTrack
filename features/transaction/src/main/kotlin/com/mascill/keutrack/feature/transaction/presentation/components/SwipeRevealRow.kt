@@ -41,7 +41,6 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.mascill.keutrack.core.designsystem.theme.KeuTrackTheme
 import com.mascill.keutrack.core.domain.model.SyncStatus
-import com.mascill.keutrack.feature.transaction.presentation.model.TransactionCategoryIcon
 import com.mascill.keutrack.feature.transaction.presentation.model.TransactionRowUi
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -349,7 +348,8 @@ private fun previewSwipeRevealRow(canEdit: Boolean = true): TransactionRowUi =
         amountLabel = "IDR 125.000",
         isExpense = true,
         walletLabel = if (canEdit) "Dompet Utama" else "Liburan",
-        categoryIcon = TransactionCategoryIcon.Restaurant,
+        categoryIconKey = "Restaurant",
+        categoryColorHex = "#FF7043",
         syncStatus = SyncStatus.PENDING,
         canEdit = canEdit,
         authorLabel = if (canEdit) null else "Budi",

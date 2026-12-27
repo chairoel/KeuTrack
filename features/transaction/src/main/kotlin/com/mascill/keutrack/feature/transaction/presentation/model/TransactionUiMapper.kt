@@ -1,18 +1,9 @@
 package com.mascill.keutrack.feature.transaction.presentation.model
 
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.TrendingUp
-import androidx.compose.material.icons.outlined.DirectionsCar
-import androidx.compose.material.icons.outlined.LocalHospital
-import androidx.compose.material.icons.outlined.MoreHoriz
-import androidx.compose.material.icons.outlined.Movie
-import androidx.compose.material.icons.outlined.Payments
-import androidx.compose.material.icons.outlined.Receipt
-import androidx.compose.material.icons.outlined.Restaurant
-import androidx.compose.material.icons.outlined.School
-import androidx.compose.material.icons.outlined.ShoppingCart
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import com.mascill.keutrack.core.designsystem.component.categoryIconVector
+import com.mascill.keutrack.core.designsystem.component.parseCategoryColor
 import com.mascill.keutrack.core.designsystem.format.CurrencyFormat
 import com.mascill.keutrack.core.domain.model.Category
 import com.mascill.keutrack.core.domain.model.CategoryType
@@ -26,7 +17,6 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
-import androidx.core.graphics.toColorInt
 
 internal object TransactionUiMapper {
 
@@ -152,7 +142,8 @@ internal object TransactionUiMapper {
                         wallet = wallet,
                         archivedFamilyWalletIds = archivedFamilyWalletIds,
                     ),
-                categoryIcon = iconKeyToCategoryIcon(category?.icon),
+                categoryIconKey = category?.icon ?: "MoreHoriz",
+                categoryColorHex = category?.color ?: "#78909C",
                 syncStatus = tx.syncStatus,
                 canEdit = canEdit,
                 authorLabel = tx.addedByName.takeIf { it.isNotBlank() && !canEdit },
@@ -217,41 +208,9 @@ internal object TransactionUiMapper {
             familyId = familyId,
         )
 
-    fun iconKeyToCategoryIcon(iconKey: String?): TransactionCategoryIcon =
-        when (iconKey) {
-            "Restaurant" -> TransactionCategoryIcon.Restaurant
-            "DirectionsCar" -> TransactionCategoryIcon.Transport
-            "Receipt" -> TransactionCategoryIcon.Utilities
-            "Payments" -> TransactionCategoryIcon.Payout
-            "School" -> TransactionCategoryIcon.School
-            "Movie" -> TransactionCategoryIcon.Entertainment
-            "LocalHospital" -> TransactionCategoryIcon.Health
-            "ShoppingCart" -> TransactionCategoryIcon.Shopping
-            "TrendingUp" -> TransactionCategoryIcon.Investment
-            else -> TransactionCategoryIcon.Other
-        }
+    fun iconKeyToImageVector(iconKey: String): ImageVector = categoryIconVector(iconKey)
 
-    fun iconKeyToImageVector(iconKey: String): ImageVector =
-        when (iconKey) {
-            "Restaurant" -> Icons.Outlined.Restaurant
-            "DirectionsCar" -> Icons.Outlined.DirectionsCar
-            "Receipt" -> Icons.Outlined.Receipt
-            "Payments" -> Icons.Outlined.Payments
-            "School" -> Icons.Outlined.School
-            "Movie" -> Icons.Outlined.Movie
-            "LocalHospital" -> Icons.Outlined.LocalHospital
-            "ShoppingCart" -> Icons.Outlined.ShoppingCart
-            "TrendingUp" -> Icons.AutoMirrored.Filled.TrendingUp
-            else -> Icons.Outlined.MoreHoriz
-        }
-
-    fun parseHexColor(hex: String): Color =
-        try {
-            val normalized = if (hex.startsWith("#")) hex else "#$hex"
-            Color(normalized.toColorInt())
-        } catch (_: IllegalArgumentException) {
-            Color(0xFF78909C)
-        }
+    fun parseHexColor(hex: String): Color = parseCategoryColor(hex)
 
     private const val LABEL_PERSONAL = "Personal"
     private const val LABEL_FAMILY = "Family"
