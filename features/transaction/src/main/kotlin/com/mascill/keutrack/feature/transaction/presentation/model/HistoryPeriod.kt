@@ -14,7 +14,7 @@ enum class HistoryPeriodPreset {
 }
 
 data class HistoryPeriod(
-    val preset: HistoryPeriodPreset = HistoryPeriodPreset.All,
+    val preset: HistoryPeriodPreset = HistoryPeriodPreset.CurrentMonth,
     val customFrom: LocalDate? = null,
     val customTo: LocalDate? = null,
 ) {
