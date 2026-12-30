@@ -8,7 +8,6 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
-import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
 import androidx.navigation.NavOptions
 import androidx.navigation.compose.rememberNavController
@@ -71,12 +70,11 @@ class KeuTrackAppState(
      */
     fun navigateAndResetStack(saveState: Boolean = false, navigateTo: (NavOptions) -> Unit) {
         val navOptions = navOptions {
-            // Pop up to the start destination of the graph to
-            // make sure this screen opened without backstack
-            popUpTo(navController.graph.findStartDestination().id) {
+            // The graph is always the first back-stack entry, so popping it
+            // clears every destination and leaves this screen as the new root.
+            popUpTo(navController.graph.id) {
                 this.saveState = saveState
-
-                inclusive = true // to pop the startDestination
+                inclusive = true
             }
             // Avoid multiple copies of the same destination when
             // re-selecting the same item
