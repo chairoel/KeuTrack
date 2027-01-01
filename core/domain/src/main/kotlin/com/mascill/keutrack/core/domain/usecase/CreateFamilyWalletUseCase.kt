@@ -15,7 +15,10 @@ class CreateFamilyWalletUseCase @Inject constructor(
     private val userRepository: UserRepository,
     private val walletRepository: WalletRepository,
 ) {
-    suspend operator fun invoke(name: String): Result<Wallet> {
+    suspend operator fun invoke(
+        name: String,
+        storageLocation: String = "",
+    ): Result<Wallet> {
         val trimmed = name.trim()
         if (trimmed.length < MIN_NAME_LENGTH) {
             return Result.failure(
@@ -27,6 +30,12 @@ class CreateFamilyWalletUseCase @Inject constructor(
                 IllegalArgumentException("Nama wallet maksimal $MAX_NAME_LENGTH karakter"),
             )
         }
+        val location = normalizeStorageLocation(storageLocation)
+            ?: return Result.failure(
+                IllegalArgumentException(
+                    "Lokasi penyimpanan maksimal $MAX_STORAGE_LOCATION_LENGTH karakter",
+                ),
+            )
 
         val user = userRepository.getCurrentUser().first()
             ?: return Result.failure(IllegalStateException("User belum masuk"))
@@ -40,6 +49,7 @@ class CreateFamilyWalletUseCase @Inject constructor(
                     ownerId = user.uid,
                     familyId = familyId,
                     name = trimmed,
+                    storageLocation = location.ifBlank { null },
                     type = WalletType.FAMILY,
                     balance = 0L,
                     currency = "IDR",
@@ -58,5 +68,12 @@ class CreateFamilyWalletUseCase @Inject constructor(
     companion object {
         const val MIN_NAME_LENGTH = 2
         const val MAX_NAME_LENGTH = 40
+        const val MAX_STORAGE_LOCATION_LENGTH = 10
+
+        fun normalizeStorageLocation(raw: String): String? {
+            val trimmed = raw.trim()
+            if (trimmed.length > MAX_STORAGE_LOCATION_LENGTH) return null
+            return trimmed
+        }
     }
 }

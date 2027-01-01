@@ -27,6 +27,44 @@ class RenameFamilyWalletUseCaseTest {
         assertThat(result.getOrNull()?.name).isEqualTo("Liburan")
         assertThat(walletRepo.updated).hasSize(1)
         assertThat(walletRepo.updated.first().name).isEqualTo("Liburan")
+        assertThat(walletRepo.updated.first().storageLocation).isNull()
+    }
+
+    @Test
+    fun `creator can update storage location`() = runTest {
+        userRepo.currentUser.value = memberUser()
+        walletRepo.walletsById[WALLET_ID] =
+            familyWallet(ownerId = MEMBER_ID).copy(storageLocation = "Tunai")
+
+        val result = useCase(WALLET_ID, "Anak", "BCA")
+
+        assertThat(result.exceptionOrNull()).isNull()
+        assertThat(walletRepo.updated.first().name).isEqualTo("Anak")
+        assertThat(walletRepo.updated.first().storageLocation).isEqualTo("BCA")
+    }
+
+    @Test
+    fun `storage location longer than 10 chars returns failure`() = runTest {
+        userRepo.currentUser.value = memberUser()
+        walletRepo.walletsById[WALLET_ID] = familyWallet(ownerId = MEMBER_ID)
+
+        val result = useCase(WALLET_ID, "Anak", "B".repeat(11))
+
+        assertThat(result.isFailure).isTrue()
+        assertThat(result.exceptionOrNull()?.message).contains("Lokasi")
+        assertThat(walletRepo.updated).isEmpty()
+    }
+
+    @Test
+    fun `blank storage location clears existing value`() = runTest {
+        userRepo.currentUser.value = memberUser()
+        walletRepo.walletsById[WALLET_ID] =
+            familyWallet(ownerId = MEMBER_ID).copy(storageLocation = "BCA")
+
+        val result = useCase(WALLET_ID, "Anak", "   ")
+
+        assertThat(result.exceptionOrNull()).isNull()
+        assertThat(walletRepo.updated.first().storageLocation).isNull()
     }
 
     @Test

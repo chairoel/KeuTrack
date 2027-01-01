@@ -21,8 +21,10 @@ import com.mascill.keutrack.core.domain.usecase.CreateFamilyWalletUseCase
 
 private const val CREATE_SHEET_TITLE = "Tambah wallet keluarga"
 private const val CREATE_SHEET_PLACEHOLDER = "Liburan"
+private const val CREATE_SHEET_LOCATION_PLACEHOLDER = "BCA, GoPay, atau tunai"
 private const val CREATE_SHEET_HELPER =
     "Langsung terlihat semua anggota."
+private const val CREATE_SHEET_LOCATION_HELPER = "Lokasi penyimpanan, opsional."
 private const val CREATE_SHEET_SAVE = "Simpan wallet"
 private const val CREATE_SHEET_PH = 20
 private const val CREATE_SHEET_PB = 16
@@ -32,6 +34,7 @@ private const val CREATE_SHEET_SPACING = 16
 fun CreateFamilyWalletSheet(
     uiState: CreateFamilyWalletUIState,
     onNameChanged: (String) -> Unit,
+    onStorageLocationChanged: (String) -> Unit,
     onSave: () -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -43,6 +46,7 @@ fun CreateFamilyWalletSheet(
         CreateFamilyWalletSheetContent(
             uiState = uiState,
             onNameChanged = onNameChanged,
+            onStorageLocationChanged = onStorageLocationChanged,
             onSave = onSave,
         )
     }
@@ -52,6 +56,7 @@ fun CreateFamilyWalletSheet(
 fun CreateFamilyWalletSheetContent(
     uiState: CreateFamilyWalletUIState,
     onNameChanged: (String) -> Unit,
+    onStorageLocationChanged: (String) -> Unit,
     onSave: () -> Unit,
 ) {
     val typography = KeuTrackTheme.typography
@@ -96,6 +101,30 @@ fun CreateFamilyWalletSheetContent(
                 color = semantic.onSurfaceVariant,
             )
         }
+        KeuTrackTextField(
+            value = uiState.storageLocationInput,
+            onValueChange = onStorageLocationChanged,
+            placeholder = CREATE_SHEET_LOCATION_PLACEHOLDER,
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = CREATE_SHEET_LOCATION_HELPER,
+                style = typography.bodyRegular14,
+                color = semantic.onSurfaceVariant,
+                modifier = Modifier.weight(1f),
+            )
+            Text(
+                text =
+                    "${uiState.storageLocationInput.length}/" +
+                        CreateFamilyWalletUseCase.MAX_STORAGE_LOCATION_LENGTH,
+                style = typography.bodyRegular12,
+                color = semantic.onSurfaceVariant,
+            )
+        }
         uiState.errorMessage?.let { message ->
             Text(
                 text = message,
@@ -118,8 +147,13 @@ fun CreateFamilyWalletSheetContent(
 private fun CreateFamilyWalletSheetPreview() {
     KeuTrackTheme(darkTheme = false) {
         CreateFamilyWalletSheetContent(
-            uiState = CreateFamilyWalletUIState(nameInput = "Liburan"),
+            uiState =
+                CreateFamilyWalletUIState(
+                    nameInput = "Liburan",
+                    storageLocationInput = "BCA",
+                ),
             onNameChanged = {},
+            onStorageLocationChanged = {},
             onSave = {},
         )
     }
@@ -136,6 +170,7 @@ private fun CreateFamilyWalletSheetDarkPreview() {
         CreateFamilyWalletSheetContent(
             uiState = CreateFamilyWalletUIState(),
             onNameChanged = {},
+            onStorageLocationChanged = {},
             onSave = {},
         )
     }

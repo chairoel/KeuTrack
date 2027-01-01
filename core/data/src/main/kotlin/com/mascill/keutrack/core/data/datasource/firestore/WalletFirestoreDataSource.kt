@@ -30,6 +30,7 @@ class WalletFirestoreDataSource @Inject constructor(
                 FIELD_OWNER_ID to wallet.ownerId,
                 FIELD_FAMILY_ID to wallet.familyId,
                 FIELD_NAME to wallet.name,
+                FIELD_STORAGE_LOCATION to wallet.storageLocation,
                 FIELD_TYPE to wallet.type.value,
                 FIELD_CURRENCY to wallet.currency,
                 FIELD_ICON to wallet.icon,
@@ -38,10 +39,11 @@ class WalletFirestoreDataSource @Inject constructor(
                 FIELD_ARCHIVED_AT to wallet.archivedAt?.let { Timestamp(Date.from(it)) },
             )
         if (snapshot.exists()) {
-            // Family-owner rules allow only name/archivedAt. Creator rename/archive
-            // uses the same fields; identity and balance stay untouched.
+            // Family-owner rules allow name / storageLocation / archivedAt.
+            // Creator rename/archive uses the same fields; identity and balance stay untouched.
             val updates = mutableMapOf<String, Any>(
                 FIELD_NAME to wallet.name,
+                FIELD_STORAGE_LOCATION to wallet.storageLocation.orEmpty(),
             )
             wallet.archivedAt?.let { updates[FIELD_ARCHIVED_AT] = Timestamp(Date.from(it)) }
             ref.update(updates).await()
@@ -101,6 +103,7 @@ class WalletFirestoreDataSource @Inject constructor(
             ownerId = (data[FIELD_OWNER_ID] as? String).orEmpty(),
             familyId = data[FIELD_FAMILY_ID] as? String,
             name = (data[FIELD_NAME] as? String).orEmpty(),
+            storageLocation = (data[FIELD_STORAGE_LOCATION] as? String)?.takeIf { it.isNotBlank() },
             type = WalletType.fromValue((data[FIELD_TYPE] as? String).orEmpty()),
             balance = (data[FIELD_BALANCE] as? Number)?.toLong() ?: 0L,
             currency = (data[FIELD_CURRENCY] as? String) ?: "IDR",
@@ -118,6 +121,7 @@ class WalletFirestoreDataSource @Inject constructor(
         const val FIELD_OWNER_ID = "ownerId"
         const val FIELD_FAMILY_ID = "familyId"
         const val FIELD_NAME = "name"
+        const val FIELD_STORAGE_LOCATION = "storageLocation"
         const val FIELD_TYPE = "type"
         const val FIELD_BALANCE = "balance"
         const val FIELD_CURRENCY = "currency"

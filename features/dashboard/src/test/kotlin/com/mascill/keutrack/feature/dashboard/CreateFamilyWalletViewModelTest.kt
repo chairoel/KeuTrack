@@ -29,4 +29,20 @@ class CreateFamilyWalletViewModelTest {
         assertThat(vm.uiState.value.nameInput)
             .isEqualTo("A".repeat(CreateFamilyWalletUseCase.MAX_NAME_LENGTH))
     }
+
+    @Test
+    fun `storage location input is capped at max length`() {
+        val vm =
+            CreateFamilyWalletViewModel(
+                createFamilyWallet = createFamilyWallet,
+                dispatcher = testCommonDispatcher(mainDispatcherRule.testDispatcher),
+            )
+
+        vm.onStorageLocationChanged(
+            "B".repeat(CreateFamilyWalletUseCase.MAX_STORAGE_LOCATION_LENGTH + 8),
+        )
+
+        assertThat(vm.uiState.value.storageLocationInput)
+            .isEqualTo("B".repeat(CreateFamilyWalletUseCase.MAX_STORAGE_LOCATION_LENGTH))
+    }
 }

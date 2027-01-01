@@ -23,6 +23,7 @@ fun CreateFamilyWalletRouting(
     CreateFamilyWalletSheet(
         uiState = uiState,
         onNameChanged = viewModel::onNameChanged,
+        onStorageLocationChanged = viewModel::onStorageLocationChanged,
         onSave = viewModel::onSave,
         onDismiss = onBack,
     )

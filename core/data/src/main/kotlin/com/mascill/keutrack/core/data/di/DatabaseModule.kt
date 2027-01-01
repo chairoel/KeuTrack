@@ -7,6 +7,7 @@ import com.mascill.keutrack.core.data.db.migration1To2
 import com.mascill.keutrack.core.data.db.migration2To3
 import com.mascill.keutrack.core.data.db.migration3To4
 import com.mascill.keutrack.core.data.db.migration4To5
+import com.mascill.keutrack.core.data.db.migration5To6
 import com.mascill.keutrack.core.data.db.dao.BudgetDao
 import com.mascill.keutrack.core.data.db.dao.CategoryDao
 import com.mascill.keutrack.core.data.db.dao.CategorySummaryDao
@@ -30,7 +31,7 @@ object DatabaseModule {
         @ApplicationContext context: Context,
     ): AppDatabase =
         Room.databaseBuilder(context, AppDatabase::class.java, "keutrack.db")
-            .addMigrations(migration1To2, migration2To3, migration3To4, migration4To5)
+            .addMigrations(migration1To2, migration2To3, migration3To4, migration4To5, migration5To6)
             .fallbackToDestructiveMigration(dropAllTables = true)
             .build()
 

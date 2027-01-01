@@ -18,6 +18,7 @@ class WalletMapperTest {
             ownerId = "user-1",
             familyId = "fam-1",
             name = "Dompet Keluarga",
+            storageLocation = "BCA",
             type = WalletType.FAMILY,
             balance = 1_250_000L,
             currency = "IDR",
@@ -33,6 +34,7 @@ class WalletMapperTest {
         assertThat(restored).isEqualTo(original)
         assertThat(restored.balance).isEqualTo(1_250_000L)
         assertThat(restored.type).isEqualTo(WalletType.FAMILY)
+        assertThat(restored.storageLocation).isEqualTo("BCA")
         assertThat(restored.archivedAt).isEqualTo(Instant.parse("2026-09-01T00:00:00Z"))
         assertThat(restored.isArchived).isTrue()
     }

@@ -56,12 +56,34 @@ class CreateFamilyWalletUseCaseTest {
         val wallet = result.getOrNull()
         assertThat(wallet).isNotNull()
         assertThat(wallet!!.name).isEqualTo("Anak")
+        assertThat(wallet.storageLocation).isNull()
         assertThat(wallet.ownerId).isEqualTo(USER_ID)
         assertThat(wallet.familyId).isEqualTo(FAMILY_ID)
         assertThat(wallet.type).isEqualTo(WalletType.FAMILY)
         assertThat(wallet.balance).isEqualTo(0L)
         assertThat(wallet.syncStatus).isEqualTo(SyncStatus.PENDING)
         assertThat(walletRepo.created).hasSize(1)
+    }
+
+    @Test
+    fun `storage location is trimmed and stored`() = runTest {
+        userRepo.currentUser.value = signedInUser()
+
+        val result = useCase(name = "Liburan", storageLocation = "  BCA  ")
+
+        assertThat(result.exceptionOrNull()).isNull()
+        assertThat(result.getOrNull()?.storageLocation).isEqualTo("BCA")
+    }
+
+    @Test
+    fun `storage location longer than 10 chars returns failure`() = runTest {
+        userRepo.currentUser.value = signedInUser()
+
+        val result = useCase(name = "Liburan", storageLocation = "B".repeat(11))
+
+        assertThat(result.isFailure).isTrue()
+        assertThat(result.exceptionOrNull()?.message).contains("Lokasi")
+        assertThat(walletRepo.created).isEmpty()
     }
 
     private fun signedInUser(familyId: String? = FAMILY_ID) = User(
