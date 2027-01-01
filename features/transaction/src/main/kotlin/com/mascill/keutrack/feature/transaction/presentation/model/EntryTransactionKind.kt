@@ -13,7 +13,7 @@ data class NewEntryCategoryUI(
     val label: String,
     val icon: ImageVector,
     val accent: Color,
-    /** Pinned at trailing edge of the horizontal chip row; still last in see-all sheet. */
+    /** Catch-all "Lainnya" category; always kept visible in the two-row grid. */
     val isOther: Boolean = false,
 )
 

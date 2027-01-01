@@ -7,7 +7,6 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -30,7 +29,11 @@ import androidx.compose.material.icons.outlined.AccountBalanceWallet
 import androidx.compose.material.icons.outlined.CalendarToday
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -79,7 +82,6 @@ private const val NEW_ENTRY_AMOUNT_CARD_PH = 16
 private const val NEW_ENTRY_AFTER_AMOUNT_CARD_SPACER = 16
 private const val NEW_ENTRY_WALLET_ROW_SPACING = 12
 private const val NEW_ENTRY_CATEGORY_HEADER_PB = 12
-private const val NEW_ENTRY_CATEGORY_ROW_SPACING = 12
 private const val NEW_ENTRY_AFTER_NOTE_SPACER = 20
 private const val NEW_ENTRY_WALLET_CHIP_LABEL_GAP = 6
 private const val NEW_ENTRY_WALLET_CHIP_PH = 12
@@ -111,6 +113,7 @@ fun NewEntryFormContent(
     val textColors = KeuTrackTheme.textColors
     val typography = KeuTrackTheme.typography
     val danger = KeuTrackTheme.dangerColors
+    var hasHiddenCategories by remember(uiState.categories) { mutableStateOf(false) }
 
     val walletLabel =
         uiState.selectedWallet?.name?.takeIf { it.isNotBlank() }
@@ -220,6 +223,7 @@ fun NewEntryFormContent(
 
         Spacer(modifier = Modifier.height(NEW_ENTRY_SECTION_SPACER_LG.dp))
 
+        val showSeeAll = !uiState.isReadOnly && hasHiddenCategories
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -230,14 +234,18 @@ fun NewEntryFormContent(
                 style = typography.bodyBold10,
                 color = textColors.body,
             )
-            if (!uiState.isReadOnly) {
-                Text(
-                    text = NEW_ENTRY_SEE_ALL,
-                    style = typography.bodyBold14,
-                    color = textColors.link,
-                    modifier = Modifier.clickable(onClick = onSeeAllCategories),
-                )
-            }
+            Text(
+                text = NEW_ENTRY_SEE_ALL,
+                style = typography.bodyBold14,
+                color = textColors.link,
+                modifier =
+                    Modifier
+                        .alpha(if (showSeeAll) 1f else 0f)
+                        .clickable(
+                            enabled = showSeeAll,
+                            onClick = onSeeAllCategories,
+                        ),
+            )
         }
 
         Spacer(modifier = Modifier.height(NEW_ENTRY_CATEGORY_HEADER_PB.dp))
@@ -249,13 +257,16 @@ fun NewEntryFormContent(
                 color = textColors.body,
             )
         } else {
-            CategoryChipRow(
+            CategoryChipGrid(
                 categories = uiState.categories,
                 selectedCategoryId = uiState.selectedCategoryId,
                 onCategorySelected = { id ->
-                    if (uiState.isReadOnly) return@CategoryChipRow
+                    if (uiState.isReadOnly) return@CategoryChipGrid
                     onClearError()
                     onCategorySelected(id)
+                },
+                onHasHiddenCategories = { hidden ->
+                    hasHiddenCategories = hidden
                 },
             )
         }
@@ -338,42 +349,54 @@ private fun AmountFocusCaret() {
 }
 
 @Composable
-private fun CategoryChipRow(
+private fun CategoryChipGrid(
     categories: List<NewEntryCategoryUI>,
     selectedCategoryId: String?,
     onCategorySelected: (String) -> Unit,
+    onHasHiddenCategories: (Boolean) -> Unit,
 ) {
-    val pinnedOther = categories.firstOrNull { it.isOther }
-    val scrollable = categories.filterNot { it.isOther }
+    val visibleCategories = visibleGridCategories(categories)
+    SideEffect {
+        onHasHiddenCategories(visibleCategories.size < categories.size)
+    }
 
-    Row(
+    Column(
         modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.Top,
-        horizontalArrangement = Arrangement.spacedBy(NEW_ENTRY_CATEGORY_ROW_SPACING.dp),
+        verticalArrangement = Arrangement.spacedBy(CATEGORY_GRID_V_SPACING.dp),
     ) {
-        Row(
-            modifier =
-                Modifier
-                    .weight(1f)
-                    .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(NEW_ENTRY_CATEGORY_ROW_SPACING.dp),
-        ) {
-            scrollable.forEach { cat ->
-                CategoryChipItem(
-                    category = cat,
-                    selected = selectedCategoryId == cat.id,
-                    onClick = { onCategorySelected(cat.id) },
-                )
+        visibleCategories.chunked(CATEGORY_GRID_COLUMNS).forEach { rowCategories ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(CATEGORY_GRID_H_SPACING.dp),
+            ) {
+                repeat(CATEGORY_GRID_COLUMNS) { index ->
+                    Box(
+                        modifier = Modifier.weight(1f),
+                        contentAlignment = Alignment.TopCenter,
+                    ) {
+                        val category = rowCategories.getOrNull(index) ?: return@Box
+                        CategoryChipItem(
+                            category = category,
+                            selected = selectedCategoryId == category.id,
+                            onClick = { onCategorySelected(category.id) },
+                        )
+                    }
+                }
             }
         }
-        if (pinnedOther != null) {
-            CategoryChipItem(
-                category = pinnedOther,
-                selected = selectedCategoryId == pinnedOther.id,
-                onClick = { onCategorySelected(pinnedOther.id) },
-            )
-        }
     }
+}
+
+private fun visibleGridCategories(
+    categories: List<NewEntryCategoryUI>,
+): List<NewEntryCategoryUI> {
+    val maxVisible = CATEGORY_GRID_COLUMNS * CATEGORY_GRID_MAX_ROWS
+    if (categories.size <= maxVisible) return categories
+
+    val other = categories.firstOrNull { it.isOther }
+    val regular = categories.filterNot { it.isOther }
+    val reservedForOther = if (other != null) 1 else 0
+    return regular.take(maxVisible - reservedForOther) + listOfNotNull(other)
 }
 
 @Composable
@@ -388,6 +411,7 @@ private fun CategoryChipItem(
         containerColor = category.accent,
         selected = selected,
         onClick = onClick,
+        modifier = Modifier.fillMaxWidth(),
     )
 }
 
