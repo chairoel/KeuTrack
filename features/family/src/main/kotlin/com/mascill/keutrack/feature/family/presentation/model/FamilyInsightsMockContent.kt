@@ -135,8 +135,8 @@ fun FamilyInsightsMockContent.toPreviewUiState(): FamilyUIState =
         familyWallets =
             if (hasFamilyWallet) {
                 listOf(
-                    FamilyWalletRowUi("preview-family-wallet", "Rumah", "Rp 2.100.000"),
-                    FamilyWalletRowUi("preview-family-wallet-2", "Anak", "Rp 1.080.000"),
+                    FamilyWalletRowUi("preview-family-wallet", "Rumah", "Rp 2.100.000", "BCA"),
+                    FamilyWalletRowUi("preview-family-wallet-2", "Anak", "Rp 1.080.000", "Tunai"),
                 )
             } else {
                 emptyList()

@@ -81,7 +81,7 @@ internal object SettingsUiMapper {
                 ConnectedWalletUi(
                     id = wallet.id,
                     title = wallet.name,
-                    subtitle = "Personal",
+                    subtitle = walletSubtitle("Personal", wallet.storageLocation),
                     amountLabel = CurrencyFormat.formatIdr(wallet.balance),
                     statusLabel = "Active",
                     statusKind = ConnectedWalletStatusKind.Active,
@@ -93,7 +93,7 @@ internal object SettingsUiMapper {
                 ConnectedWalletUi(
                     id = wallet.id,
                     title = wallet.name,
-                    subtitle = "Family",
+                    subtitle = walletSubtitle("Family", wallet.storageLocation),
                     amountLabel = CurrencyFormat.formatIdr(wallet.balance),
                     statusLabel = "Shared",
                     statusKind = ConnectedWalletStatusKind.Shared,
@@ -101,6 +101,11 @@ internal object SettingsUiMapper {
                     leadingAccent = true,
                 )
         }
+
+    private fun walletSubtitle(typeLabel: String, storageLocation: String?): String {
+        val location = storageLocation?.trim().orEmpty()
+        return if (location.isEmpty()) typeLabel else "$typeLabel · $location"
+    }
 
     private const val EMPTY_FAMILY_CODE = "Belum bergabung"
 }

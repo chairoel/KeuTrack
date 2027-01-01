@@ -22,4 +22,5 @@ data class WalletOptionUi(
     val name: String,
     val typeLabel: String,
     val familyId: String?,
+    val storageLocation: String = "",
 )

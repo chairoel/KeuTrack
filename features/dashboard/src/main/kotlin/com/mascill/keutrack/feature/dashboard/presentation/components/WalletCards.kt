@@ -561,18 +561,33 @@ fun WalletSummaryFamilyWalletList(
                     Modifier
                         .fillMaxWidth()
                         .clickable { onWalletClick(wallet.id) }
-                        .padding(vertical = 6.dp),
+                        .padding(vertical = 2.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
+                verticalAlignment = Alignment.Top,
             ) {
-                Text(
-                    text = wallet.name,
-                    style = typography.bodyBold14,
-                    color = textColors.title,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
+                Column(
+                    modifier =
+                        Modifier
+                            .weight(1f)
+                            .padding(end = 8.dp)
+                ) {
+                    Text(
+                        text = wallet.name,
+                        style = typography.bodyBold14,
+                        color = textColors.title,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    if (wallet.storageLocation.isNotBlank()) {
+                        Text(
+                            text = wallet.storageLocation,
+                            style = typography.bodyRegular12,
+                            color = textColors.body,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
                 Text(
                     text = if (isBalanceVisible) wallet.balanceLabel else WALLET_MASKED_AMOUNT,
                     style = typography.bodyRegular14,
