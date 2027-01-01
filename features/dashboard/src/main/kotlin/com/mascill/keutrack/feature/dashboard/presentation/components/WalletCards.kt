@@ -34,9 +34,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -45,9 +48,13 @@ import com.mascill.keutrack.core.designsystem.component.KeuTrackCard
 import com.mascill.keutrack.core.designsystem.theme.KeuTrackTheme
 import com.mascill.keutrack.feature.dashboard.presentation.model.DashboardFamilyWalletRowUi
 
-private const val WALLET_FAMILY_CARD_CONTENT_PAD = 20
+private const val WALLET_FAMILY_CARD_CONTENT_PAD = 0
+private const val WALLET_FAMILY_CONTENT_PH = 20
+private const val WALLET_FAMILY_CONTENT_PV = 20
 private const val WALLET_PERSONAL_PH = 20
 private const val WALLET_PERSONAL_PV = 22
+private const val WALLET_TEXT_MAX_LINES = 1
+private const val WALLET_HISTORY_CHIP_CORNER_PERCENT = 50
 private const val WALLET_HEADER_TITLE_END_PAD = 8
 private const val WALLET_HEADER_ICON_SIZE = 20
 private const val WALLET_BALANCE_LABEL_PT = 16
@@ -67,6 +74,14 @@ private const val WALLET_MONTH_CHIP_PH = 10
 private const val WALLET_MONTH_CHIP_PV = 6
 private const val WALLET_FAMILY_FOOTER_ROW_PT = 14
 private const val WALLET_FAMILY_FOOTER_AVATAR_END = 10
+private const val WALLET_FAMILY_FOOTER_TEXT_WEIGHT = 1f
+private const val WALLET_FAMILY_LIST_PT = 12
+private const val WALLET_FAMILY_LIST_SPACING = 8
+private const val WALLET_FAMILY_LIST_ITEM_PV = 2
+private const val WALLET_FAMILY_LIST_NAME_WEIGHT = 1f
+private const val WALLET_FAMILY_LIST_NAME_END = 8
+private const val WALLET_BALANCE_SIZER_ALPHA = 0f
+private const val WALLET_BALANCE_LABEL_SEPARATOR = ' '
 private const val WALLET_HEADER_PERSONAL_TITLE = "PERSONAL WALLET"
 private const val WALLET_HEADER_FAMILY_TITLE = "FAMILY WALLET"
 private const val WALLET_HEADER_TITLE_WEIGHT = 1f
@@ -130,7 +145,12 @@ fun WalletSummaryCard(
                 highlighted = true,
                 contentPadding = PaddingValues(WALLET_FAMILY_CARD_CONTENT_PAD.dp),
             ) {
-                Column(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = WALLET_FAMILY_CONTENT_PV.dp),
+                ) {
                     WalletSummaryCardBody(
                         kind = kind,
                         balanceLabel = balanceLabel,
@@ -217,9 +237,18 @@ private fun ColumnScope.WalletSummaryCardBody(
             WalletSummaryCardKind.Personal -> neutral.white.copy(alpha = WALLET_HEADER_TITLE_ALPHA)
             WalletSummaryCardKind.Family -> textColors.body
         }
+    val familyItemHorizontalPadding =
+        if (kind == WalletSummaryCardKind.Family) {
+            Modifier.padding(horizontal = WALLET_FAMILY_CONTENT_PH.dp)
+        } else {
+            Modifier
+        }
 
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .then(familyItemHorizontalPadding),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -240,7 +269,7 @@ private fun ColumnScope.WalletSummaryCardBody(
                 text = headerTitle,
                 style = typography.bodyBold12,
                 color = headerTitleColor,
-                maxLines = 1,
+                maxLines = WALLET_TEXT_MAX_LINES,
                 overflow = TextOverflow.Ellipsis,
             )
             WalletVisibilityToggle(
@@ -259,11 +288,17 @@ private fun ColumnScope.WalletSummaryCardBody(
         text = balanceLabel,
         style = typography.bodyRegular14,
         color = labelColor,
-        modifier = Modifier.padding(top = WALLET_BALANCE_LABEL_PT.dp),
+        modifier =
+            Modifier
+                .padding(top = WALLET_BALANCE_LABEL_PT.dp)
+                .then(familyItemHorizontalPadding),
     )
 
     Row(
-        modifier = Modifier.padding(top = WALLET_BALANCE_AMOUNT_PT.dp),
+        modifier =
+            Modifier
+                .padding(top = WALLET_BALANCE_AMOUNT_PT.dp)
+                .then(familyItemHorizontalPadding),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(WALLET_BALANCE_LOADING_GAP.dp),
     ) {
@@ -271,7 +306,7 @@ private fun ColumnScope.WalletSummaryCardBody(
             text = if (isBalanceVisible) balanceAmount else WALLET_MASKED_AMOUNT,
             style = typography.headingBold30,
             color = amountColor,
-            maxLines = 1,
+            maxLines = WALLET_TEXT_MAX_LINES,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(WALLET_BALANCE_AMOUNT_WEIGHT, fill = false),
         )
@@ -348,7 +383,7 @@ internal fun WalletHistoryChip(
     Row(
         modifier =
             Modifier
-                .clip(RoundedCornerShape(percent = 50))
+                .clip(RoundedCornerShape(percent = WALLET_HISTORY_CHIP_CORNER_PERCENT))
                 .background(chipBackground)
                 .clickable(
                     interactionSource = interactionSource,
@@ -479,12 +514,16 @@ fun WalletSummaryFamilySharedFooter(
         modifier =
             Modifier
                 .fillMaxWidth()
-                .padding(top = WALLET_FAMILY_FOOTER_ROW_PT.dp),
+                .padding(
+                    start = WALLET_FAMILY_CONTENT_PH.dp,
+                    top = WALLET_FAMILY_FOOTER_ROW_PT.dp,
+                    end = WALLET_FAMILY_CONTENT_PH.dp,
+                ),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
         Row(
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.weight(WALLET_FAMILY_FOOTER_TEXT_WEIGHT),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (memberInitials.isNotEmpty()) {
@@ -548,34 +587,41 @@ fun WalletSummaryFamilyWalletList(
 ) {
     val typography = KeuTrackTheme.typography
     val textColors = KeuTrackTheme.textColors
+    val balanceLabels =
+        wallets.map { wallet ->
+            if (isBalanceVisible) wallet.balanceLabel else WALLET_MASKED_AMOUNT
+        }
     Column(
         modifier =
             Modifier
                 .fillMaxWidth()
-                .padding(top = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+                .padding(top = WALLET_FAMILY_LIST_PT.dp),
+        verticalArrangement = Arrangement.spacedBy(WALLET_FAMILY_LIST_SPACING.dp),
     ) {
-        wallets.forEach { wallet ->
+        wallets.forEachIndexed { index, wallet ->
             Row(
                 modifier =
                     Modifier
                         .fillMaxWidth()
                         .clickable { onWalletClick(wallet.id) }
-                        .padding(vertical = 2.dp),
+                        .padding(
+                            horizontal = WALLET_FAMILY_CONTENT_PH.dp,
+                            vertical = WALLET_FAMILY_LIST_ITEM_PV.dp,
+                        ),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.Top,
             ) {
                 Column(
                     modifier =
                         Modifier
-                            .weight(1f)
-                            .padding(end = 8.dp)
+                            .weight(WALLET_FAMILY_LIST_NAME_WEIGHT)
+                            .padding(end = WALLET_FAMILY_LIST_NAME_END.dp),
                 ) {
                     Text(
                         text = wallet.name,
                         style = typography.bodyBold14,
                         color = textColors.title,
-                        maxLines = 1,
+                        maxLines = WALLET_TEXT_MAX_LINES,
                         overflow = TextOverflow.Ellipsis,
                     )
                     if (wallet.storageLocation.isNotBlank()) {
@@ -583,19 +629,71 @@ fun WalletSummaryFamilyWalletList(
                             text = wallet.storageLocation,
                             style = typography.bodyRegular12,
                             color = textColors.body,
-                            maxLines = 1,
+                            maxLines = WALLET_TEXT_MAX_LINES,
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
                 }
-                Text(
-                    text = if (isBalanceVisible) wallet.balanceLabel else WALLET_MASKED_AMOUNT,
+                WalletSummaryFamilyWalletBalance(
+                    balanceLabel = balanceLabels[index],
+                    sizerLabels = balanceLabels,
                     style = typography.bodyRegular14,
                     color = textColors.body,
                 )
             }
         }
     }
+}
+
+@Composable
+private fun WalletSummaryFamilyWalletBalance(
+    balanceLabel: String,
+    sizerLabels: List<String>,
+    style: TextStyle,
+    color: Color,
+) {
+    val (currencyPrefix, amount) = splitWalletBalanceLabel(balanceLabel)
+    Box {
+        sizerLabels.forEach { sizerLabel ->
+            Text(
+                text = sizerLabel,
+                style = style,
+                maxLines = WALLET_TEXT_MAX_LINES,
+                modifier =
+                    Modifier
+                        .alpha(WALLET_BALANCE_SIZER_ALPHA)
+                        .clearAndSetSemantics { },
+            )
+        }
+        Row(
+            modifier = Modifier.matchParentSize(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = currencyPrefix,
+                style = style,
+                color = color,
+                maxLines = WALLET_TEXT_MAX_LINES,
+            )
+            if (amount.isNotEmpty()) {
+                Text(
+                    text = amount,
+                    style = style,
+                    color = color,
+                    maxLines = WALLET_TEXT_MAX_LINES,
+                )
+            }
+        }
+    }
+}
+
+private fun splitWalletBalanceLabel(label: String): Pair<String, String> {
+    val separatorIndex = label.indexOf(WALLET_BALANCE_LABEL_SEPARATOR)
+    if (separatorIndex <= 0 || separatorIndex == label.lastIndex) {
+        return label to ""
+    }
+    return label.substring(0, separatorIndex) to label.substring(separatorIndex + 1)
 }
 
 //private val PreviewWalletSamplePersonal =
