@@ -14,7 +14,11 @@ class RenameFamilyWalletUseCase @Inject constructor(
     private val walletRepository: WalletRepository,
     private val familyRepository: FamilyRepository,
 ) {
-    suspend operator fun invoke(walletId: String, name: String): Result<Wallet> {
+    suspend operator fun invoke(
+        walletId: String,
+        name: String,
+        storageLocation: String = "",
+    ): Result<Wallet> {
         val trimmed = name.trim()
         if (trimmed.length < MIN_NAME_LENGTH) {
             return Result.failure(
@@ -26,6 +30,12 @@ class RenameFamilyWalletUseCase @Inject constructor(
                 IllegalArgumentException("Nama wallet maksimal $MAX_NAME_LENGTH karakter"),
             )
         }
+        val location = normalizeStorageLocation(storageLocation)
+            ?: return Result.failure(
+                IllegalArgumentException(
+                    "Lokasi penyimpanan maksimal $MAX_STORAGE_LOCATION_LENGTH karakter",
+                ),
+            )
 
         val user = userRepository.getCurrentUser().first()
             ?: return Result.failure(IllegalStateException("User belum masuk"))
@@ -44,7 +54,10 @@ class RenameFamilyWalletUseCase @Inject constructor(
                     IllegalStateException("Hanya pembuat wallet atau pemilik keluarga yang bisa mengubah"),
                 )
             }
-            val updated = wallet.copy(name = trimmed)
+            val updated = wallet.copy(
+                name = trimmed,
+                storageLocation = location.ifBlank { null },
+            )
             walletRepository.updateWallet(updated)
             Result.success(updated)
         } catch (e: CancellationException) {
@@ -64,5 +77,12 @@ class RenameFamilyWalletUseCase @Inject constructor(
     companion object {
         const val MIN_NAME_LENGTH = 2
         const val MAX_NAME_LENGTH = 40
+        const val MAX_STORAGE_LOCATION_LENGTH = 10
+
+        fun normalizeStorageLocation(raw: String): String? {
+            val trimmed = raw.trim()
+            if (trimmed.length > MAX_STORAGE_LOCATION_LENGTH) return null
+            return trimmed
+        }
     }
 }

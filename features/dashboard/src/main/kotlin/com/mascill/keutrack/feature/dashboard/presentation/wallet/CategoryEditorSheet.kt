@@ -126,22 +126,20 @@ private fun CategoryEditorSheetContent(
             placeholder = SHEET_PLACEHOLDER,
             isError = editor.errorMessage != null,
         )
-        // The type of an existing category is fixed: old transactions depend on it.
-        if (editor.isNew) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf(CategoryType.EXPENSE, CategoryType.INCOME).forEach { type ->
-                    KeuTrackButton(
-                        text = categoryTypeLabel(type),
-                        onClick = { onTypeChanged(type) },
-                        style =
-                            if (editor.type == type) {
-                                KeuTrackButtonStyle.Primary
-                            } else {
-                                KeuTrackButtonStyle.Secondary
-                            },
-                        modifier = Modifier.weight(1f),
-                    )
-                }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(CategoryType.EXPENSE, CategoryType.INCOME).forEach { type ->
+                KeuTrackButton(
+                    text = categoryTypeLabel(type),
+                    onClick = { onTypeChanged(type) },
+                    enabled = !editor.isSaving,
+                    style =
+                        if (editor.type == type) {
+                            KeuTrackButtonStyle.Primary
+                        } else {
+                            KeuTrackButtonStyle.Secondary
+                        },
+                    modifier = Modifier.weight(1f),
+                )
             }
         }
         Text(

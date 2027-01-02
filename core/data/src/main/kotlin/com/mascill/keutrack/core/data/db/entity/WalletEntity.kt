@@ -18,6 +18,7 @@ data class WalletEntity(
     val ownerId: String,
     val familyId: String?,
     val name: String,
+    val storageLocation: String? = null,
     val type: String,
     val balance: Long,
     val currency: String,

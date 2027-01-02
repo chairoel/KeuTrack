@@ -396,6 +396,17 @@ class FamilyUiMapperTest {
     }
 
     @Test
+    fun `family wallet rows include storage location`() {
+        val rows =
+            FamilyUiMapper.toFamilyWalletRows(
+                listOf(familyWallet().copy(name = "Liburan", storageLocation = "BCA")),
+            )
+
+        assertThat(rows.single().name).isEqualTo("Liburan")
+        assertThat(rows.single().storageLocation).isEqualTo("BCA")
+    }
+
+    @Test
     fun `toUiState uses payday range label when cycle start day is 25`() {
         val today = LocalDate.of(2026, 8, 23)
         val period = PeriodBounds.containing(today, 25)

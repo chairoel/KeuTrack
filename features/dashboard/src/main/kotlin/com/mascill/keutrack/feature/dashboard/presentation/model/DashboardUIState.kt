@@ -22,10 +22,12 @@ data class DashboardUIState(
     val isFamilyBalanceVisible: Boolean = true,
     val isPersonalWalletSyncing: Boolean = false,
     val isFamilyWalletSyncing: Boolean = false,
+    val isRefreshing: Boolean = false,
 )
 
 data class DashboardFamilyWalletRowUi(
     val id: String,
     val name: String,
     val balanceLabel: String,
+    val storageLocation: String = "",
 )

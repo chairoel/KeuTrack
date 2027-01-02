@@ -14,9 +14,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.CircularProgressIndicator
+import androidx.compose.material.ExperimentalMaterialApi
 import androidx.compose.material.Scaffold
 import androidx.compose.material.Surface
 import androidx.compose.material.Text
+import androidx.compose.material.pullrefresh.PullRefreshIndicator
+import androidx.compose.material.pullrefresh.pullRefresh
+import androidx.compose.material.pullrefresh.rememberPullRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -85,6 +89,7 @@ fun DashboardRouting(
         onToggleFamilyWalletsExpanded = viewModel::onToggleFamilyWalletsExpanded,
         onWalletClick = onWalletClick,
         onFabClick = onAddTransaction,
+        onRefresh = viewModel::onRefresh,
         onDismissError = viewModel::dismissError,
     )
 }
@@ -92,6 +97,7 @@ fun DashboardRouting(
 /**
  * Dashboard screen — wallet summary and recent transactions.
  */
+@OptIn(ExperimentalMaterialApi::class)
 @Composable
 fun DashboardScreen(
     uiState: DashboardUIState,
@@ -104,6 +110,7 @@ fun DashboardScreen(
     onToggleFamilyWalletsExpanded: () -> Unit = {},
     onWalletClick: (String) -> Unit = {},
     onFabClick: () -> Unit,
+    onRefresh: () -> Unit = {},
     onDismissError: () -> Unit = {},
 ) {
     val pageBg = KeuTrackTheme.contentColors.pageColor
@@ -157,95 +164,115 @@ fun DashboardScreen(
                 }
 
                 else -> {
-                    LazyColumn(
+                    val pullRefreshState =
+                        rememberPullRefreshState(
+                            refreshing = uiState.isRefreshing,
+                            onRefresh = onRefresh,
+                        )
+                    Box(
                         modifier =
                             Modifier
                                 .fillMaxSize()
-                                .background(pageBg)
-                                .padding(innerPadding),
-                        contentPadding =
-                            PaddingValues(
-                                start = DASH_CONTENT_PH.dp,
-                                end = DASH_CONTENT_PH.dp,
-                                top = DASH_CONTENT_PT.dp,
-                                bottom = DASH_CONTENT_PB_EXTRA.dp + DASH_FAB_LIST_CLEARANCE.dp,
-                            ),
-                        verticalArrangement = Arrangement.spacedBy(DASH_LIST_SECTION_SPACING.dp),
+                                .padding(innerPadding)
+                                .pullRefresh(pullRefreshState),
                     ) {
-                        item {
-                            Column(modifier = Modifier.fillMaxWidth()) {
-                                Text(
-                                    text = "Welcome back, ${uiState.userFirstName}",
-                                    style = KeuTrackTheme.typography.bodyRegular14,
-                                    color = KeuTrackTheme.textColors.body,
-                                )
-                                Text(
-                                    text = uiState.pageTitle,
-                                    style = KeuTrackTheme.typography.headingBold24,
-                                    color = KeuTrackTheme.textColors.title,
-                                    modifier = Modifier.padding(top = DASH_GREETING_TITLE_PT.dp),
-                                )
+                        LazyColumn(
+                            modifier =
+                                Modifier
+                                    .fillMaxSize()
+                                    .background(pageBg),
+                            contentPadding =
+                                PaddingValues(
+                                    start = DASH_CONTENT_PH.dp,
+                                    end = DASH_CONTENT_PH.dp,
+                                    top = DASH_CONTENT_PT.dp,
+                                    bottom = DASH_CONTENT_PB_EXTRA.dp + DASH_FAB_LIST_CLEARANCE.dp,
+                                ),
+                            verticalArrangement = Arrangement.spacedBy(DASH_LIST_SECTION_SPACING.dp),
+                        ) {
+                            item {
+                                Column(modifier = Modifier.fillMaxWidth()) {
+                                    Text(
+                                        text = "Welcome back, ${uiState.userFirstName}",
+                                        style = KeuTrackTheme.typography.bodyRegular14,
+                                        color = KeuTrackTheme.textColors.body,
+                                    )
+                                    Text(
+                                        text = uiState.pageTitle,
+                                        style = KeuTrackTheme.typography.headingBold24,
+                                        color = KeuTrackTheme.textColors.title,
+                                        modifier = Modifier.padding(top = DASH_GREETING_TITLE_PT.dp),
+                                    )
+                                }
                             }
-                        }
 
-                        item {
-                            WalletSummaryCard(
-                                kind = WalletSummaryCardKind.Personal,
-                                balanceLabel = DASH_BALANCE_LABEL_PERSONAL,
-                                balanceAmount = CurrencyFormat.formatIdr(uiState.personalBalance),
-                                isBalanceVisible = uiState.isPersonalBalanceVisible,
-                                isLoading = uiState.isPersonalWalletSyncing,
-                                onToggleBalanceVisibility = onTogglePersonalBalanceVisibility,
-                                onHistoryClick = onViewAllPersonalHistory,
-                            ) {
-                                Row(
-                                    modifier =
-                                        Modifier
-                                            .fillMaxWidth()
-                                            .padding(top = 12.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
+                            item {
+                                WalletSummaryCard(
+                                    kind = WalletSummaryCardKind.Personal,
+                                    balanceLabel = DASH_BALANCE_LABEL_PERSONAL,
+                                    balanceAmount = CurrencyFormat.formatIdr(uiState.personalBalance),
+                                    isBalanceVisible = uiState.isPersonalBalanceVisible,
+                                    isLoading = uiState.isPersonalWalletSyncing,
+                                    onToggleBalanceVisibility = onTogglePersonalBalanceVisibility,
+                                    onHistoryClick = onViewAllPersonalHistory,
                                 ) {
-                                    uiState.monthChangeLabel?.let { label ->
-                                        WalletSummaryPersonalMonthChangeFooter(label)
+                                    Row(
+                                        modifier =
+                                            Modifier
+                                                .fillMaxWidth()
+                                                .padding(top = 12.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        uiState.monthChangeLabel?.let { label ->
+                                            WalletSummaryPersonalMonthChangeFooter(label)
+                                        }
+                                        Spacer(modifier = Modifier.weight(1f))
+                                        uiState.personalWalletId?.let { walletId ->
+                                            WalletHistoryChip(
+                                                kind = WalletSummaryCardKind.Personal,
+                                                label = DASH_PERSONAL_DETAIL_LABEL,
+                                                onClick = { onWalletClick(walletId) },
+                                            )
+                                        }
                                     }
-                                    Spacer(modifier = Modifier.weight(1f))
-                                    uiState.personalWalletId?.let { walletId ->
-                                        WalletHistoryChip(
-                                            kind = WalletSummaryCardKind.Personal,
-                                            label = DASH_PERSONAL_DETAIL_LABEL,
-                                            onClick = { onWalletClick(walletId) },
+                                }
+                            }
+
+                            item {
+                                WalletSummaryCard(
+                                    kind = WalletSummaryCardKind.Family,
+                                    balanceLabel = DASH_BALANCE_LABEL_FAMILY,
+                                    balanceAmount = CurrencyFormat.formatIdr(uiState.familyBalance),
+                                    isBalanceVisible = uiState.isFamilyBalanceVisible,
+                                    isLoading = uiState.isFamilyWalletSyncing,
+                                    onToggleBalanceVisibility = onToggleFamilyBalanceVisibility,
+                                    onHistoryClick = onViewAllFamilyHistory,
+                                ) {
+                                    WalletSummaryFamilySharedFooter(
+                                        sharedSummary = uiState.familySharedSummary,
+                                        memberInitials = uiState.familyMemberInitials,
+                                        expanded = uiState.isFamilyWalletsExpanded,
+                                        showExpandAction = uiState.familyWallets.isNotEmpty(),
+                                        onToggleExpanded = onToggleFamilyWalletsExpanded,
+                                    )
+                                    if (uiState.isFamilyWalletsExpanded) {
+                                        WalletSummaryFamilyWalletList(
+                                            wallets = uiState.familyWallets,
+                                            isBalanceVisible = uiState.isFamilyBalanceVisible,
+                                            onWalletClick = onWalletClick,
                                         )
                                     }
                                 }
                             }
                         }
 
-                        item {
-                            WalletSummaryCard(
-                                kind = WalletSummaryCardKind.Family,
-                                balanceLabel = DASH_BALANCE_LABEL_FAMILY,
-                                balanceAmount = CurrencyFormat.formatIdr(uiState.familyBalance),
-                                isBalanceVisible = uiState.isFamilyBalanceVisible,
-                                isLoading = uiState.isFamilyWalletSyncing,
-                                onToggleBalanceVisibility = onToggleFamilyBalanceVisibility,
-                                onHistoryClick = onViewAllFamilyHistory,
-                            ) {
-                                WalletSummaryFamilySharedFooter(
-                                    sharedSummary = uiState.familySharedSummary,
-                                    memberInitials = uiState.familyMemberInitials,
-                                    expanded = uiState.isFamilyWalletsExpanded,
-                                    showExpandAction = uiState.familyWallets.isNotEmpty(),
-                                    onToggleExpanded = onToggleFamilyWalletsExpanded,
-                                )
-                                if (uiState.isFamilyWalletsExpanded) {
-                                    WalletSummaryFamilyWalletList(
-                                        wallets = uiState.familyWallets,
-                                        isBalanceVisible = uiState.isFamilyBalanceVisible,
-                                        onWalletClick = onWalletClick,
-                                    )
-                                }
-                            }
-                        }
+                        PullRefreshIndicator(
+                            refreshing = uiState.isRefreshing,
+                            state = pullRefreshState,
+                            modifier = Modifier.align(Alignment.TopCenter),
+                            backgroundColor = pageBg,
+                            contentColor = semantic.primary,
+                        )
                     }
                 }
             }
@@ -274,19 +301,19 @@ private fun DashboardScreenPreview() {
     }
 }
 
-@Preview(
-    name = "Dashboard — Dark mode",
-    showBackground = true,
-    uiMode = Configuration.UI_MODE_NIGHT_YES,
-)
-@Composable
-private fun DashboardScreenDarkPreview() {
-    KeuTrackTheme(darkTheme = true) {
-        DashboardScreen(
-            uiState = DefaultDashboardMockContent.toPreviewUiState(),
-            onSettingsClick = { },
-            onViewAllTransactions = { },
-            onFabClick = { },
-        )
-    }
-}
+//@Preview(
+//    name = "Dashboard — Dark mode",
+//    showBackground = true,
+//    uiMode = Configuration.UI_MODE_NIGHT_YES,
+//)
+//@Composable
+//private fun DashboardScreenDarkPreview() {
+//    KeuTrackTheme(darkTheme = true) {
+//        DashboardScreen(
+//            uiState = DefaultDashboardMockContent.toPreviewUiState(),
+//            onSettingsClick = { },
+//            onViewAllTransactions = { },
+//            onFabClick = { },
+//        )
+//    }
+//}

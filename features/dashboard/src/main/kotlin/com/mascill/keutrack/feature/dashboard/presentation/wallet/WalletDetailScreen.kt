@@ -66,7 +66,7 @@ private const val DETAIL_ARCHIVED_NOTE = "Wallet ini sudah diarsipkan."
 private const val DETAIL_ERROR_DISMISS = "Tutup"
 private const val DETAIL_MENU = "Opsi wallet"
 private const val DETAIL_MANAGE_CATEGORIES = "Kelola kategori"
-private const val DETAIL_RENAME = "Rename wallet"
+private const val DETAIL_RENAME = "Ubah wallet"
 private const val DETAIL_ARCHIVE = "Arsipkan wallet"
 private const val DETAIL_BUDGET_TITLE = "Budget wallet"
 private const val DETAIL_BUDGET_ADJUST = "Atur"
@@ -246,6 +246,13 @@ fun WalletDetailScreen(
                                 if (uiState.subtitle.isNotBlank()) {
                                     Text(
                                         text = uiState.subtitle,
+                                        style = KeuTrackTheme.typography.bodyRegular14,
+                                        color = KeuTrackTheme.textColors.body,
+                                    )
+                                }
+                                if (uiState.storageLocation.isNotBlank()) {
+                                    Text(
+                                        text = uiState.storageLocation,
                                         style = KeuTrackTheme.typography.bodyRegular14,
                                         color = KeuTrackTheme.textColors.body,
                                     )
@@ -453,6 +460,7 @@ private fun WalletDetailScreenPreview() {
                     isLoading = false,
                     walletId = "w-anak",
                     name = "Anak",
+                    storageLocation = "BCA",
                     balanceLabel = "Rp 1.080.000",
                     typeLabel = "Family",
                     subtitle = "Shared · dibuat Sari",

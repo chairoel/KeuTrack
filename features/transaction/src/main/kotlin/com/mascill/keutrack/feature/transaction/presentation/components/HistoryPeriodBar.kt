@@ -128,12 +128,12 @@ private fun PeriodChip(
     )
 }
 
-@Preview(showBackground = true, name = "Period bar — Semua")
+@Preview(showBackground = true, name = "Period bar — Periode ini")
 @Composable
 private fun HistoryPeriodBarPreview() {
     KeuTrackTheme(darkTheme = false) {
         HistoryPeriodBar(
-            selectedPreset = HistoryPeriodPreset.All,
+            selectedPreset = HistoryPeriodPreset.CurrentMonth,
             customRangeLabel = null,
             rangeError = null,
             onPresetSelected = {},

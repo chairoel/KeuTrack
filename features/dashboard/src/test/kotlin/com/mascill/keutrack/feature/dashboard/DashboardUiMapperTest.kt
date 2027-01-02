@@ -113,6 +113,26 @@ class DashboardUiMapperTest {
     }
 
     @Test
+    fun `family wallet rows include storage location`() {
+        val wallet =
+            Wallet(
+                id = "w-liburan",
+                ownerId = "u",
+                familyId = "fam-1",
+                name = "Liburan",
+                storageLocation = "BCA",
+                type = WalletType.FAMILY,
+                balance = 1_346L,
+                createdAt = Instant.parse("2026-08-01T00:00:00Z"),
+            )
+
+        val rows = DashboardUiMapper.toFamilyWalletRows(listOf(wallet))
+
+        assertThat(rows.single().name).isEqualTo("Liburan")
+        assertThat(rows.single().storageLocation).isEqualTo("BCA")
+    }
+
+    @Test
     fun `monthChangeLabel uses this month when cycle starts on day 1`() {
         assertThat(
             DashboardUiMapper.monthChangeLabel(

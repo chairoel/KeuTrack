@@ -21,8 +21,6 @@ private const val CATEGORY_SEE_ALL_TITLE = "Semua Kategori"
 private const val CATEGORY_SEE_ALL_PH = 20
 private const val CATEGORY_SEE_ALL_PB = 16
 private const val CATEGORY_SEE_ALL_TITLE_PB = 16
-private const val CATEGORY_SEE_ALL_GRID_MIN = 100
-private const val CATEGORY_SEE_ALL_SPACING = 12
 
 @Composable
 fun CategorySeeAllSheet(
@@ -50,9 +48,9 @@ fun CategorySeeAllSheet(
                 modifier = Modifier.padding(bottom = CATEGORY_SEE_ALL_TITLE_PB.dp),
             )
             LazyVerticalGrid(
-                columns = GridCells.Adaptive(minSize = CATEGORY_SEE_ALL_GRID_MIN.dp),
-                horizontalArrangement = Arrangement.spacedBy(CATEGORY_SEE_ALL_SPACING.dp),
-                verticalArrangement = Arrangement.spacedBy(CATEGORY_SEE_ALL_SPACING.dp),
+                columns = GridCells.Fixed(CATEGORY_GRID_COLUMNS),
+                horizontalArrangement = Arrangement.spacedBy(CATEGORY_GRID_H_SPACING.dp),
+                verticalArrangement = Arrangement.spacedBy(CATEGORY_GRID_V_SPACING.dp),
             ) {
                 items(categories, key = { it.id }) { cat ->
                     KeuTrackCategoryChip(
@@ -64,6 +62,7 @@ fun CategorySeeAllSheet(
                             onCategorySelected(cat.id)
                             onDismiss()
                         },
+                        modifier = Modifier.fillMaxWidth(),
                     )
                 }
             }

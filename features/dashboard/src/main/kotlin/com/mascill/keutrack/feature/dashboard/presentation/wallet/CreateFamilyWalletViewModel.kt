@@ -31,12 +31,25 @@ class CreateFamilyWalletViewModel @Inject constructor(
         }
     }
 
+    fun onStorageLocationChanged(value: String) {
+        _uiState.update {
+            it.copy(
+                storageLocationInput =
+                    value.take(CreateFamilyWalletUseCase.MAX_STORAGE_LOCATION_LENGTH),
+                errorMessage = null,
+            )
+        }
+    }
+
     fun onSave() {
         if (_uiState.value.isSaving) return
         viewModelScope.launch(dispatcher.io) {
             _uiState.update { it.copy(isSaving = true, errorMessage = null) }
             try {
-                createFamilyWallet(_uiState.value.nameInput)
+                createFamilyWallet(
+                    name = _uiState.value.nameInput,
+                    storageLocation = _uiState.value.storageLocationInput,
+                )
                     .onSuccess {
                         _uiState.update { it.copy(created = true) }
                     }

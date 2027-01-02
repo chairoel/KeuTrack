@@ -16,17 +16,21 @@ import com.mascill.keutrack.core.designsystem.component.KeuTrackTextField
 import com.mascill.keutrack.core.designsystem.theme.KeuTrackTheme
 import com.mascill.keutrack.core.domain.usecase.RenameFamilyWalletUseCase
 
-private const val RENAME_DIALOG_TITLE = "Rename wallet"
+private const val RENAME_DIALOG_TITLE = "Ubah wallet"
 private const val RENAME_DIALOG_LABEL = "Nama wallet"
+private const val RENAME_DIALOG_LOCATION_LABEL = "Lokasi penyimpanan"
+private const val RENAME_DIALOG_LOCATION_PLACEHOLDER = "BCA, GoPay, atau tunai"
 private const val RENAME_DIALOG_DISMISS = "Batal"
 private const val RENAME_DIALOG_CONFIRM = "Simpan"
 
 @Composable
 fun RenameWalletDialog(
     name: String,
+    storageLocation: String,
     errorMessage: String?,
     isBusy: Boolean,
     onNameChanged: (String) -> Unit,
+    onStorageLocationChanged: (String) -> Unit,
     onDismiss: () -> Unit,
     onConfirm: () -> Unit,
 ) {
@@ -53,6 +57,24 @@ fun RenameWalletDialog(
                 )
                 Text(
                     text = "${name.length}/${RenameFamilyWalletUseCase.MAX_NAME_LENGTH}",
+                    style = typography.bodyRegular12,
+                    color = semantic.onSurfaceVariant,
+                    modifier =
+                        Modifier
+                            .align(Alignment.End)
+                            .padding(top = 8.dp),
+                )
+                KeuTrackTextField(
+                    value = storageLocation,
+                    onValueChange = onStorageLocationChanged,
+                    label = RENAME_DIALOG_LOCATION_LABEL,
+                    placeholder = RENAME_DIALOG_LOCATION_PLACEHOLDER,
+                    modifier = Modifier.padding(top = 12.dp),
+                )
+                Text(
+                    text =
+                        "${storageLocation.length}/" +
+                            RenameFamilyWalletUseCase.MAX_STORAGE_LOCATION_LENGTH,
                     style = typography.bodyRegular12,
                     color = semantic.onSurfaceVariant,
                     modifier =
@@ -94,9 +116,11 @@ private fun RenameWalletDialogPreview() {
     KeuTrackTheme(darkTheme = false) {
         RenameWalletDialog(
             name = "Anak",
+            storageLocation = "BCA",
             errorMessage = null,
             isBusy = false,
             onNameChanged = {},
+            onStorageLocationChanged = {},
             onDismiss = {},
             onConfirm = {},
         )
@@ -113,9 +137,11 @@ private fun RenameWalletDialogDarkPreview() {
     KeuTrackTheme(darkTheme = true) {
         RenameWalletDialog(
             name = "Anak",
+            storageLocation = "BCA",
             errorMessage = null,
             isBusy = false,
             onNameChanged = {},
+            onStorageLocationChanged = {},
             onDismiss = {},
             onConfirm = {},
         )

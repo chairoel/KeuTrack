@@ -29,7 +29,7 @@ KeuTrack is offline-first: the app writes to Room first, then WorkManager syncs 
 |------|----------------|-----------------|
 | `/users/{uid}` | Only that user | Path `uid` == `request.auth.uid` |
 | `/users/{uid}/category_summaries/{period}` | Only that user | Same as parent `uid` |
-| `/wallets/{walletId}` | Owner **or** family member (read); creator write metadata/`archivedAt`/`balance`; family owner may rename/archive; other members `balance` only; family wallet delete denied | `ownerId` / `familyId` |
+| `/wallets/{walletId}` | Owner **or** family member (read); creator write metadata/`storageLocation`/`archivedAt`/`balance`; family owner may update `name`/`storageLocation`/`archivedAt`; other members `balance` only; family wallet delete denied | `ownerId` / `familyId` |
 | `/transactions/{txId}` | Author **or** family member (read); author create / update / delete | `userId` / `familyId` |
 | `/budgets/{budgetId}` | Creator **or** family member (read/list); creator full write; members may update `spent` only | `userId` / `familyId` |
 | `/categories/{categoryId}` | Personal: owner only (get/write). Family: any family member (get/write). Delete denied (archive instead) | `userId` / `familyId` |
@@ -69,7 +69,7 @@ KeuTrack is offline-first: the app writes to Room first, then WorkManager syncs 
 
 - Family members may **create** a wallet with `type == 'family'` when `familyId` is their group (`isFamilyMember`). Personal create stays `ownerId == uid` and does not require `familyId`.
 - Wallet **creator** (`ownerId`) may update name / icon / color / `archivedAt` / `balance`. Identity fields `ownerId`, `familyId`, and `type` cannot change.
-- Family **group owner** (`isFamilyOwner`) may update `name` / `archivedAt` on `type == 'family'` wallets of that group, even if they did not create the wallet.
+- Family **group owner** (`isFamilyOwner`) may update `name` / `storageLocation` / `archivedAt` on `type == 'family'` wallets of that group, even if they did not create the wallet.
 - Other family members stay **balance-only** (transaction side-effects).
 - Client **delete** of a family wallet is denied. Archive is an `archivedAt` update. Personal owner delete may remain.
 - Docs without `archivedAt` are active. Publish these rules before 2-account QA.
@@ -137,7 +137,7 @@ For top-level money collections (`wallets`, `transactions`, `budgets`):
 2. **Get (including missing docs)** — allow when `resource == null` **or** the existing doc belongs to the signed-in user **or** the user is a family member on `familyId` (wallets, transactions, **budgets**).  
    Required because sync does `get()` before create (idempotency). A rule that only checks `resource.data.userId` **denies** reads of non-existent docs → `PERMISSION_DENIED`.
 3. **Update / delete**
-   - **Wallets:** creator may update metadata, `archivedAt`, and `balance` without changing `ownerId`/`familyId`/`type`. Family owner may update `name`/`archivedAt` on family wallets of their group. Other members may change **only** `balance`. Family wallet delete is denied from the client.
+   - **Wallets:** creator may update metadata, `storageLocation`, `archivedAt`, and `balance` without changing `ownerId`/`familyId`/`type`. Family owner may update `name`/`storageLocation`/`archivedAt` on family wallets of their group. Other members may change **only** `balance`. Family wallet delete is denied from the client.
    - **Transactions:** author-only update/delete (`userId == auth`). Family members may **get** shared txs. Create still requires `request.resource.data.userId == request.auth.uid`.
    - **Budgets:** creator full update/delete. Family members may update **only** `spent` (SyncWorker increment / reverse). They cannot change `limit` or delete the doc.
 4. **List** — wallets/transactions/budgets allow signed-in list for family pull MVP. Harden later: query-scoped `familyId` + membership (same caveat as Phase 6c — `list` + `resource.data` does not always constrain the queried field).
@@ -250,8 +250,8 @@ service cloud.firestore {
       // MVP: signed-in list for pull by familyId — harden later
       allow list: if signedIn();
 
-      // Creator: metadata / archivedAt / balance; identity fields stay put.
-      // Family owner: name / archivedAt on family wallets of their group.
+      // Creator: metadata / storageLocation / archivedAt / balance; identity fields stay put.
+      // Family owner: name / storageLocation / archivedAt on family wallets of their group.
       // Other members: balance only (SyncWorker increment).
       allow update: if signedIn() && (
         (
@@ -267,7 +267,7 @@ service cloud.firestore {
           && request.resource.data.familyId == resource.data.familyId
           && request.resource.data.type == resource.data.type
           && request.resource.data.diff(resource.data).affectedKeys()
-            .hasOnly(['name', 'archivedAt'])
+            .hasOnly(['name', 'storageLocation', 'archivedAt'])
         )
         || (
           isFamilyMember(resource.data.familyId)
@@ -434,7 +434,7 @@ If sync or membership still fails with `PERMISSION_DENIED`:
 - For member **edit/delete of their own** family tx stuck on RETRY: confirm they are the document `userId`, and wallet `balance` / budget `spent` member clauses are **Published**. Member write of someone else’s tx is **denied** (17e).
 - For member expense create/edit/delete stuck on RETRY when incrementing budget: confirm `/budgets` `allow update` includes the family-member `spent`-only clause (mirrors wallet `balance`).
 - For member create family wallet `PERMISSION_DENIED`: confirm create allows `type == 'family'` + `isFamilyMember(familyId)`, and these rules were **Published**.
-- For group owner rename/archive of another member’s wallet failing: confirm `isFamilyOwner` and the `name`/`archivedAt` update clause are **Published**.
+- For group owner rename/archive of another member’s wallet failing: confirm `isFamilyOwner` and the `name`/`storageLocation`/`archivedAt` update clause are **Published**.
 
 ---
 

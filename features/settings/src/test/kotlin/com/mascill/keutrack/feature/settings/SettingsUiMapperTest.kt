@@ -54,6 +54,17 @@ class SettingsUiMapperTest {
     }
 
     @Test
+    fun `mapConnectedWallets appends storage location to subtitle`() {
+        val family =
+            wallet("w-f", WalletType.FAMILY, 5_000L, familyId = "fam-1")
+                .copy(storageLocation = "BCA")
+        val mapped = SettingsUiMapper.mapConnectedWallets(
+            WalletSummary(null, listOf(family), 0L, 5_000L),
+        )
+        assertThat(mapped.first().subtitle).isEqualTo("Family · BCA")
+    }
+
+    @Test
     fun `mapConnectedWallets handles empty summary`() {
         val mapped = SettingsUiMapper.mapConnectedWallets(
             WalletSummary(null, emptyList(), 0L, 0L),

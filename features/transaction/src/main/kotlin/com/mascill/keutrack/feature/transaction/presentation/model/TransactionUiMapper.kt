@@ -206,6 +206,7 @@ internal object TransactionUiMapper {
             name = name.ifBlank { typeLabel },
             typeLabel = typeLabel,
             familyId = familyId,
+            storageLocation = storageLocation.orEmpty(),
         )
 
     fun iconKeyToImageVector(iconKey: String): ImageVector = categoryIconVector(iconKey)

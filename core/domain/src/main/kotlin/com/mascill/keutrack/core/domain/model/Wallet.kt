@@ -7,6 +7,7 @@ data class Wallet(
     val ownerId: String,
     val familyId: String? = null,
     val name: String,
+    val storageLocation: String? = null,
     val type: WalletType,
     val balance: Long,
     val currency: String = "IDR",
