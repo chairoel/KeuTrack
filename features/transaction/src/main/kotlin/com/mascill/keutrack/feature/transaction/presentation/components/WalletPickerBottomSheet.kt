@@ -19,6 +19,7 @@ import androidx.compose.material.icons.outlined.Check
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.mascill.keutrack.core.designsystem.component.KeuTrackModalBottomSheet
 import com.mascill.keutrack.core.designsystem.theme.KeuTrackTheme
@@ -91,11 +92,20 @@ fun WalletPickerBottomSheet(
                                     text = wallet.name,
                                     style = typography.bodyBold16,
                                     color = textColors.title,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
                                 )
                                 Text(
-                                    text = wallet.typeLabel,
+                                    text =
+                                        if (wallet.storageLocation.isBlank()) {
+                                            wallet.typeLabel
+                                        } else {
+                                            "${wallet.typeLabel} · ${wallet.storageLocation}"
+                                        },
                                     style = typography.bodyRegular12,
                                     color = textColors.body,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
                                 )
                             }
                             if (selected) {

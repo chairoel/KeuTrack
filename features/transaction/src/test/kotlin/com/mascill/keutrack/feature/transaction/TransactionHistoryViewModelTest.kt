@@ -44,7 +44,6 @@ import org.junit.Rule
 import org.junit.Test
 import java.time.Instant
 import java.time.LocalDate
-import java.time.YearMonth
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class TransactionHistoryViewModelTest {
@@ -82,6 +81,8 @@ class TransactionHistoryViewModelTest {
             assertThat(state.isLoading).isFalse()
             assertThat(state.items).isEmpty()
             assertThat(state.scope).isEqualTo(HistoryScope.All)
+            assertThat(state.periodPreset).isEqualTo(HistoryPeriodPreset.CurrentMonth)
+            assertThat(state.hasActivePeriodFilter).isTrue()
             cancelAndIgnoreRemainingEvents()
         }
     }
@@ -322,13 +323,14 @@ class TransactionHistoryViewModelTest {
                 cancelAndIgnoreRemainingEvents()
             }
 
+            val monthRange = currentPeriodRange()
             verify {
                 getTransactions(
                     match { params ->
                         params.familyId == "fam-1" &&
                             params.limit == 200 &&
-                            params.startDate == null &&
-                            params.endDate == null
+                            params.startDate == monthRange.start &&
+                            params.endDate == monthRange.endInclusive
                     },
                 )
             }
@@ -386,13 +388,14 @@ class TransactionHistoryViewModelTest {
                 cancelAndIgnoreRemainingEvents()
             }
 
+            val monthRange = currentPeriodRange()
             verify {
                 getTransactions(
                     match { params ->
                         params.walletId == "w-p" &&
                             params.limit == 50 &&
-                            params.startDate == null &&
-                            params.endDate == null
+                            params.startDate == monthRange.start &&
+                            params.endDate == monthRange.endInclusive
                     },
                 )
             }
@@ -583,17 +586,28 @@ class TransactionHistoryViewModelTest {
                 vm.onCustomRangeConfirmed(today, today.minusDays(1))
                 advanceUntilIdle()
                 val state = expectMostRecentItem()
-                assertThat(state.periodPreset).isEqualTo(HistoryPeriodPreset.All)
-                assertThat(state.hasActivePeriodFilter).isFalse()
+                assertThat(state.periodPreset).isEqualTo(HistoryPeriodPreset.CurrentMonth)
+                assertThat(state.hasActivePeriodFilter).isTrue()
                 assertThat(state.periodRangeError).isNotEmpty()
                 cancelAndIgnoreRemainingEvents()
             }
 
-            verify(exactly = 0) {
-                getTransactions(match { it.startDate != null })
+            val monthRange = currentPeriodRange()
+            verify {
+                getTransactions(
+                    match { params ->
+                        params.startDate == monthRange.start &&
+                            params.endDate == monthRange.endInclusive
+                    },
+                )
             }
-            verify(exactly = 0) {
-                getPeriodTotals(match { it.startDate != null })
+            verify {
+                getPeriodTotals(
+                    match { params ->
+                        params.startDate == monthRange.start &&
+                            params.endDate == monthRange.endInclusive
+                    },
+                )
             }
         }
 
@@ -670,14 +684,13 @@ class TransactionHistoryViewModelTest {
         runTest(mainDispatcherRule.testDispatcher) {
             stub(emptyList(), personalOnly = true, personalWalletId = "w-p")
             val vm = createViewModel(personalOnly = true)
-            val monthRange = PeriodBounds.ofYearMonth(YearMonth.now())
+            val monthRange = currentPeriodRange()
 
             vm.uiState.test {
                 skipItems(1)
                 advanceUntilIdle()
-                awaitItem()
-                vm.onPeriodPresetSelected(HistoryPeriodPreset.CurrentMonth)
-                advanceUntilIdle()
+                val state = awaitItem()
+                assertThat(state.periodPreset).isEqualTo(HistoryPeriodPreset.CurrentMonth)
                 cancelAndIgnoreRemainingEvents()
             }
 
@@ -694,10 +707,11 @@ class TransactionHistoryViewModelTest {
         }
 
     @Test
-    fun `all scope semua uses unscoped all-time totals`() =
+    fun `all scope default uses unscoped current period totals`() =
         runTest(mainDispatcherRule.testDispatcher) {
             stub(emptyList())
             val vm = createViewModel()
+            val monthRange = currentPeriodRange()
 
             vm.uiState.test {
                 skipItems(1)
@@ -713,8 +727,8 @@ class TransactionHistoryViewModelTest {
                     match { params ->
                         params.walletId == null &&
                             params.familyId == null &&
-                            params.startDate == null &&
-                            params.endDate == null
+                            params.startDate == monthRange.start &&
+                            params.endDate == monthRange.endInclusive
                     },
                 )
             }
@@ -765,13 +779,14 @@ class TransactionHistoryViewModelTest {
                 cancelAndIgnoreRemainingEvents()
             }
 
+            val monthRange = currentPeriodRange()
             verify {
                 getPeriodTotals(
                     match { params ->
                         params.familyId == "fam-1" &&
                             params.walletId == null &&
-                            params.startDate == null &&
-                            params.endDate == null
+                            params.startDate == monthRange.start &&
+                            params.endDate == monthRange.endInclusive
                     },
                 )
             }
@@ -1270,6 +1285,10 @@ class TransactionHistoryViewModelTest {
         observePeriodPreferences = observePeriodPreferences,
         dispatcher = testCommonDispatcher(mainDispatcherRule.testDispatcher),
     )
+
+    private fun currentPeriodRange() =
+        PeriodBounds.containing(LocalDate.now(), PeriodPreferences.DEFAULT_CYCLE_START_DAY)
+            .toInstantRange()
 
     private fun familyGroup(
         id: String = "fam-1",

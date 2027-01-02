@@ -350,7 +350,7 @@ class TransactionHistoryViewModel @Inject constructor(
     }
 
     fun onClearPeriodFilter() {
-        applyPeriod(HistoryPeriod())
+        applyPeriod(HistoryPeriod(preset = HistoryPeriodPreset.All))
     }
 
     fun onAuthorSelected(userId: String?) {
@@ -565,7 +565,7 @@ class TransactionHistoryViewModel @Inject constructor(
             }
 
         fun readPeriod(handle: SavedStateHandle): HistoryPeriod {
-            val preset = readPreset(handle) ?: HistoryPeriodPreset.All
+            val preset = readPreset(handle) ?: HistoryPeriodPreset.CurrentMonth
             val from = readEpochDay(handle, KEY_CUSTOM_FROM)?.let { LocalDate.ofEpochDay(it) }
             val to = readEpochDay(handle, KEY_CUSTOM_TO)?.let { LocalDate.ofEpochDay(it) }
             return if (preset == HistoryPeriodPreset.Custom) {

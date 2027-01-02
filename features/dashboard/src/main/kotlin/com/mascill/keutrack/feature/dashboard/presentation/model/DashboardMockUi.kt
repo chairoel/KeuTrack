@@ -108,11 +108,13 @@ fun DashboardMockContent.toPreviewUiState(): DashboardUIState =
                     id = "w-rumah",
                     name = "Rumah",
                     balanceLabel = "Rp 2.100.000",
+                    storageLocation = "BCA",
                 ),
                 DashboardFamilyWalletRowUi(
                     id = "w-anak",
                     name = "Anak",
                     balanceLabel = "Rp 1.080.000",
+                    storageLocation = "Tunai",
                 ),
             ),
         isFamilyWalletsExpanded = true,

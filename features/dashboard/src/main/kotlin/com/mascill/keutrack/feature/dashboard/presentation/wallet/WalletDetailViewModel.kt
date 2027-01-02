@@ -150,6 +150,10 @@ class WalletDetailViewModel @Inject constructor(
             it.copy(
                 showRenameDialog = true,
                 renameInput = state.name,
+                storageLocationInput =
+                    state.storageLocation.take(
+                        RenameFamilyWalletUseCase.MAX_STORAGE_LOCATION_LENGTH,
+                    ),
                 renameError = null,
             )
         }
@@ -159,6 +163,16 @@ class WalletDetailViewModel @Inject constructor(
         editor.update {
             it.copy(
                 renameInput = value.take(RenameFamilyWalletUseCase.MAX_NAME_LENGTH),
+                renameError = null,
+            )
+        }
+    }
+
+    fun onStorageLocationInputChanged(value: String) {
+        editor.update {
+            it.copy(
+                storageLocationInput =
+                    value.take(RenameFamilyWalletUseCase.MAX_STORAGE_LOCATION_LENGTH),
                 renameError = null,
             )
         }
@@ -174,12 +188,17 @@ class WalletDetailViewModel @Inject constructor(
         viewModelScope.launch(dispatcher.io) {
             editor.update { it.copy(isSaving = true, renameError = null) }
             try {
-                renameFamilyWallet(walletId, editor.value.renameInput)
+                renameFamilyWallet(
+                    walletId = walletId,
+                    name = editor.value.renameInput,
+                    storageLocation = editor.value.storageLocationInput,
+                )
                     .onSuccess {
                         editor.update {
                             it.copy(
                                 showRenameDialog = false,
                                 renameInput = "",
+                                storageLocationInput = "",
                                 renameError = null,
                             )
                         }
@@ -427,6 +446,7 @@ class WalletDetailViewModel @Inject constructor(
             errorMessage = editorState.errorMessage,
             walletId = wallet.id,
             name = wallet.name,
+            storageLocation = wallet.storageLocation.orEmpty(),
             balanceLabel = CurrencyFormat.formatIdr(wallet.balance),
             typeLabel = if (isFamily) LABEL_FAMILY else LABEL_PERSONAL,
             subtitle = subtitleFor(wallet, family),
@@ -449,6 +469,7 @@ class WalletDetailViewModel @Inject constructor(
             showRenameDialog = editorState.showRenameDialog,
             showArchiveDialog = editorState.showArchiveDialog,
             renameInput = editorState.renameInput,
+            storageLocationInput = editorState.storageLocationInput,
             renameError = editorState.renameError,
             isSaving = editorState.isSaving,
             navigateBack = editorState.navigateBack,
@@ -488,6 +509,7 @@ class WalletDetailViewModel @Inject constructor(
         val showRenameDialog: Boolean = false,
         val showArchiveDialog: Boolean = false,
         val renameInput: String = "",
+        val storageLocationInput: String = "",
         val renameError: String? = null,
         val isSaving: Boolean = false,
         val errorMessage: String? = null,
@@ -501,7 +523,7 @@ class WalletDetailViewModel @Inject constructor(
         private const val LABEL_FAMILY = "Family"
         private const val LABEL_PERSONAL = "Personal"
         private const val ERR_NOT_FOUND = "Wallet tidak ditemukan"
-        private const val ERR_RENAME = "Gagal mengubah nama wallet"
+        private const val ERR_RENAME = "Gagal mengubah wallet"
         private const val ERR_ARCHIVE = "Gagal mengarsipkan wallet"
         private const val ERR_BUDGET = "Gagal menyimpan target wallet"
         private const val ERR_BUDGET_DELETE = "Gagal menghapus target wallet"

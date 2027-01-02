@@ -37,6 +37,7 @@ data class FamilyWalletRowUi(
     val id: String,
     val name: String,
     val balanceLabel: String,
+    val storageLocation: String = "",
 )
 
 data class FamilyBudgetCategoryOption(

@@ -139,6 +139,7 @@ internal object DashboardUiMapper {
                 id = wallet.id,
                 name = wallet.name,
                 balanceLabel = CurrencyFormat.formatIdr(wallet.balance),
+                storageLocation = wallet.storageLocation.orEmpty(),
             )
         }
 

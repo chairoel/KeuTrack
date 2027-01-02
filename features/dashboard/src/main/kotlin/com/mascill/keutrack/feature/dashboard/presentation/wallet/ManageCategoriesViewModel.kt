@@ -92,7 +92,7 @@ class ManageCategoriesViewModel @Inject constructor(
     }
 
     fun onTypeChanged(type: CategoryType) {
-        editor.update { if (it?.isNew == true) it.copy(type = type) else it }
+        editor.update { it?.copy(type = type, errorMessage = null) }
     }
 
     fun onIconChanged(icon: String) {
@@ -122,7 +122,7 @@ class ManageCategoriesViewModel @Inject constructor(
             if (id == null) {
                 createCategory(walletId, current.name, current.type, current.icon, current.color)
             } else {
-                renameCategory(id, current.name, current.icon, current.color)
+                renameCategory(id, current.name, current.icon, current.color, current.type)
             }
         }
     }

@@ -102,6 +102,15 @@ class TransactionUiMapperTest {
     }
 
     @Test
+    fun `wallet picker options include storage location`() {
+        val wallet = familyWallet(id = "w-liburan", name = "Liburan").copy(storageLocation = "BCA")
+        val options = TransactionUiMapper.toWalletOptions(summary(familyWallets = listOf(wallet)))
+
+        assertThat(options.single().name).isEqualTo("Liburan")
+        assertThat(options.single().storageLocation).isEqualTo("BCA")
+    }
+
+    @Test
     fun `mapWallets includes every personal wallet`() {
         val first = personalWallet(id = "w-p1", name = "Dompet Utama")
         val second = personalWallet(id = "w-p2", name = "Dompet Cadangan")

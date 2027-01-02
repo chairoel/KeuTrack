@@ -301,19 +301,19 @@ private fun DashboardScreenPreview() {
     }
 }
 
-@Preview(
-    name = "Dashboard — Dark mode",
-    showBackground = true,
-    uiMode = Configuration.UI_MODE_NIGHT_YES,
-)
-@Composable
-private fun DashboardScreenDarkPreview() {
-    KeuTrackTheme(darkTheme = true) {
-        DashboardScreen(
-            uiState = DefaultDashboardMockContent.toPreviewUiState(),
-            onSettingsClick = { },
-            onViewAllTransactions = { },
-            onFabClick = { },
-        )
-    }
-}
+//@Preview(
+//    name = "Dashboard — Dark mode",
+//    showBackground = true,
+//    uiMode = Configuration.UI_MODE_NIGHT_YES,
+//)
+//@Composable
+//private fun DashboardScreenDarkPreview() {
+//    KeuTrackTheme(darkTheme = true) {
+//        DashboardScreen(
+//            uiState = DefaultDashboardMockContent.toPreviewUiState(),
+//            onSettingsClick = { },
+//            onViewAllTransactions = { },
+//            onFabClick = { },
+//        )
+//    }
+//}

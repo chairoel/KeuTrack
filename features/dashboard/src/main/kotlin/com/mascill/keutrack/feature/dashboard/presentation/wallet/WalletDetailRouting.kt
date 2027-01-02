@@ -37,9 +37,11 @@ fun WalletDetailRouting(
     if (uiState.showRenameDialog) {
         RenameWalletDialog(
             name = uiState.renameInput,
+            storageLocation = uiState.storageLocationInput,
             errorMessage = uiState.renameError,
             isBusy = uiState.isSaving,
             onNameChanged = viewModel::onRenameInputChanged,
+            onStorageLocationChanged = viewModel::onStorageLocationInputChanged,
             onDismiss = viewModel::onDismissRename,
             onConfirm = viewModel::onConfirmRename,
         )

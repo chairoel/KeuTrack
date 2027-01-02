@@ -29,4 +29,5 @@ data class DashboardFamilyWalletRowUi(
     val id: String,
     val name: String,
     val balanceLabel: String,
+    val storageLocation: String = "",
 )

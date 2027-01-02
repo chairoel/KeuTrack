@@ -59,14 +59,29 @@ fun FamilyWalletsSection(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text(
-                            text = wallet.name,
-                            style = typography.bodyBold16,
-                            color = textColors.title,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f),
-                        )
+                        Column(
+                            modifier =
+                                Modifier
+                                    .weight(1f)
+                                    .padding(end = 12.dp),
+                        ) {
+                            Text(
+                                text = wallet.name,
+                                style = typography.bodyBold16,
+                                color = textColors.title,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            if (wallet.storageLocation.isNotBlank()) {
+                                Text(
+                                    text = wallet.storageLocation,
+                                    style = typography.bodyRegular12,
+                                    color = textColors.body,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
                         Text(
                             text = wallet.balanceLabel,
                             style = typography.bodyRegular14,
@@ -92,8 +107,8 @@ private fun FamilyWalletsSectionPreview() {
         FamilyWalletsSection(
             wallets =
                 listOf(
-                    FamilyWalletRowUi("w-1", "Rumah", "Rp 2.100.000"),
-                    FamilyWalletRowUi("w-2", "Anak", "Rp 1.080.000"),
+                    FamilyWalletRowUi("w-1", "Rumah", "Rp 2.100.000", "BCA"),
+                    FamilyWalletRowUi("w-2", "Anak", "Rp 1.080.000", "Tunai"),
                 ),
             onWalletClick = {},
             onAddWalletClick = {},
