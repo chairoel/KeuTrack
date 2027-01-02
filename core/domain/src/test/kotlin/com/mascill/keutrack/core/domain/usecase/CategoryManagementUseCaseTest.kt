@@ -156,6 +156,29 @@ class CategoryManagementUseCaseTest {
         assertThat(updated.icon).isEqualTo("Flight")
         assertThat(updated.color).isEqualTo("#29B6F6")
         assertThat(updated.name).isEqualTo("Oleh-oleh")
+        assertThat(updated.type).isEqualTo(CategoryType.EXPENSE)
+    }
+
+    @Test
+    fun `renaming can change the category type`() = runTest {
+        coEvery { categoryRepo.getCategoryById("custom") } returns
+            Category(
+                id = "custom",
+                walletId = "w-fam",
+                userId = "owner",
+                familyId = "fam-1",
+                name = "Oleh-oleh",
+                icon = "MoreHoriz",
+                color = "#78909C",
+                type = CategoryType.EXPENSE,
+            )
+
+        val updated =
+            rename("custom", "Oleh-oleh", "MoreHoriz", "#78909C", CategoryType.INCOME).getOrThrow()
+
+        assertThat(updated.type).isEqualTo(CategoryType.INCOME)
+        assertThat(updated.name).isEqualTo("Oleh-oleh")
+        coVerify { categoryRepo.saveCategory(updated) }
     }
 
     @Test
